@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
-  Activity, ArrowDown, ArrowRight, Bot, Check, ChevronDown, ChevronRight,
-  CircleHelp, Code2, Command, File, FileCode2, FileJson, FileText, Folder,
-  FolderOpen, GitBranch, Globe2, GripVertical, LayoutPanelLeft, ListTodo,
+  Activity, ArrowRight, Bot, Check, ChevronDown, ChevronRight,
+  CircleHelp, Code2, FileCode2, FileJson, FileText, Folder,
+  FolderOpen, GitBranch, LayoutPanelLeft, ListTodo,
   Maximize2, MessageSquare, MoreHorizontal, PanelRightClose, Play, Plus,
   Search, Send, Settings2, ShieldCheck, Sparkles, Square, Terminal,
   X, Zap
@@ -131,7 +131,7 @@ export default function App() {
 
       <div className="main-shell">
         <header className="topbar">
-          <div className="breadcrumbs"><span className="crumb-muted">Projects</span><ChevronRight size={13} /><span className="project-name">breezy-harness</span><ChevronDown size={13} /><span className="branch"><GitBranch size={13} /> main</span></div>
+          <div className="breadcrumbs"><span className="crumb-muted">Projects</span><ChevronRight size={13} /><span className="project-name">breezy-harness</span><ChevronDown size={13} /><span className="branch"><GitBranch size={13} /> prototype</span></div>
           <div className="topbar-center"><span className="status-dot" /> Local workspace <span className="topbar-divider" /> <span className="prototype-label">EARLY PREVIEW</span></div>
           <div className="topbar-actions"><button className="icon-button" title="Search"><Search size={16} /></button><button className="icon-button" title="More"><MoreHorizontal size={18} /></button><div className="topbar-separator" /><button className="icon-button" title="Help"><CircleHelp size={16} /></button></div>
         </header>
@@ -193,11 +193,11 @@ export default function App() {
             <div className="agent-status-card"><div className="agent-identity"><div className="agent-avatar"><Sparkles size={17} /></div><div><strong>Breezy Agent</strong><span><i className={agentState === 'Ready' ? 'ready-dot' : 'paused-dot'} /> {agentState === 'Ready' ? 'Ready for a task' : 'Paused'}</span></div></div><button className="tiny-icon"><MoreHorizontal size={16} /></button></div>
             <div className="agent-section"><div className="section-label">CURRENT MISSION <span className="muted-count">0</span></div><div className="empty-mission"><div className="empty-icon"><ListTodo size={17} /></div><strong>No mission running</strong><p>When you give the agent a task, its plan and progress will appear here.</p><button onClick={() => setMode('Chat')}>Create a mission <ArrowRight size={13} /></button></div></div>
             <div className="agent-section activity-section"><div className="section-label">LIVE ACTIVITY <span className="live-indicator">IDLE</span></div><div className="activity-empty"><Activity size={16} /><span>Activity will appear when an agent run starts.</span></div></div>
-            <div className="agent-bottom"><div className="agent-boundary"><ShieldCheck size={15} /><div><strong>Human control</strong><span>Execution and permissions are not connected in this preview.</span></div></div><button className="agent-pause" onClick={() => setAgentState(s => s === 'Ready' ? 'Paused' : 'Ready')}>{agentState === 'Ready' ? <Square size={12} /> : <Play size={12} />}{agentState === 'Ready' ? 'Pause controls' : 'Resume controls'}</button></div>
+            <div className="agent-bottom"><div className="agent-boundary"><ShieldCheck size={15} /><div><strong>Human control</strong><span>Execution and permissions are not connected in this preview.</span></div></div><div className="runtime-notice">Agent runtime not connected</div></div>
           </aside>}
         </div>
 
-        <footer className="statusbar"><div className="status-left"><span><GitBranch size={12} /> main</span><span><Check size={12} /> No problems detected</span><span className="status-dim">Preview UI only</span></div><div className="status-right"><span><ShieldCheck size={12} /> Local-first design</span><span>UTF-8</span><span>TypeScript</span><span><Maximize2 size={12} /></span></div></footer>
+        <footer className="statusbar"><div className="status-left"><span><GitBranch size={12} /> prototype</span><span><Activity size={12} /> Build check pending</span><span className="status-dim">Preview UI only</span></div><div className="status-right"><span><ShieldCheck size={12} /> Local-first design</span><span>UTF-8</span><span>TypeScript</span><span><Maximize2 size={12} /></span></div></footer>
       </div>
     </div>
   );
