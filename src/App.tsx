@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
-  Activity, ArrowRight, Bot, Check, ChevronDown, ChevronRight,
+  Activity, ArrowRight, Bot, ChevronDown, ChevronRight,
   CircleHelp, Code2, FileCode2, FileJson, FileText, Folder,
   FolderOpen, GitBranch, LayoutPanelLeft, ListTodo,
-  Maximize2, MessageSquare, MoreHorizontal, PanelRightClose, Play, Plus,
-  Search, Send, Settings2, ShieldCheck, Sparkles, Square, Terminal,
+  Maximize2, MessageSquare, MoreHorizontal, PanelRightClose, Plus,
+  Search, Send, Settings2, ShieldCheck, Sparkles, Terminal,
   X, Zap
 } from 'lucide-react';
 
@@ -62,7 +62,6 @@ export default function App() {
   const [prompt, setPrompt] = useState('');
   const [messages, setMessages] = useState(initialMessages);
   const [nav, setNav] = useState('Workspace');
-  const [agentState, setAgentState] = useState<'Ready' | 'Paused'>('Ready');
   const [showMission, setShowMission] = useState(false);
 
   const fileContent = useMemo(() => {
@@ -190,7 +189,7 @@ export default function App() {
 
           {agentOpen && <aside className="agent-panel">
             <div className="agent-panel-head"><div><span className="eyebrow">COLLABORATOR</span><h3>Agent workspace</h3></div><button className="tiny-icon" onClick={() => setAgentOpen(false)} title="Close panel"><X size={15} /></button></div>
-            <div className="agent-status-card"><div className="agent-identity"><div className="agent-avatar"><Sparkles size={17} /></div><div><strong>Breezy Agent</strong><span><i className={agentState === 'Ready' ? 'ready-dot' : 'paused-dot'} /> {agentState === 'Ready' ? 'Ready for a task' : 'Paused'}</span></div></div><button className="tiny-icon"><MoreHorizontal size={16} /></button></div>
+            <div className="agent-status-card"><div className="agent-identity"><div className="agent-avatar"><Sparkles size={17} /></div><div><strong>Breezy Agent</strong><span><i className="paused-dot" /> Preview idle</span></div></div><button className="tiny-icon"><MoreHorizontal size={16} /></button></div>
             <div className="agent-section"><div className="section-label">CURRENT MISSION <span className="muted-count">0</span></div><div className="empty-mission"><div className="empty-icon"><ListTodo size={17} /></div><strong>No mission running</strong><p>When you give the agent a task, its plan and progress will appear here.</p><button onClick={() => setMode('Chat')}>Create a mission <ArrowRight size={13} /></button></div></div>
             <div className="agent-section activity-section"><div className="section-label">LIVE ACTIVITY <span className="live-indicator">IDLE</span></div><div className="activity-empty"><Activity size={16} /><span>Activity will appear when an agent run starts.</span></div></div>
             <div className="agent-bottom"><div className="agent-boundary"><ShieldCheck size={15} /><div><strong>Human control</strong><span>Execution and permissions are not connected in this preview.</span></div></div><div className="runtime-notice">Agent runtime not connected</div></div>
