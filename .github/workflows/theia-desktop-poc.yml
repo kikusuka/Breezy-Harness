@@ -1,0 +1,44 @@
+name: Theia desktop POC
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'experiments/theia-desktop-poc/**'
+      - '.github/workflows/theia-desktop-poc.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  scaffold-and-build:
+    name: Generate and build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install generator
+        run: npm install --global yo@4.3.1 generator-theia-extension@0.1.49
+      - name: Generate minimal Theia application
+        shell: bash
+        working-directory: experiments/theia-desktop-poc
+        run: |
+          mkdir -p generated
+          cd generated
+          printf '\n\n\n\n\n\n\n' | yo theia-extension --extension=empty --skip-install
+      - name: Install Yarn classic
+        run: npm install --global yarn@1.22.22
+      - name: Install generated dependencies
+        shell: bash
+        working-directory: experiments/theia-desktop-poc/generated
+        run: yarn install --non-interactive
+      - name: Build Electron target
+        shell: bash
+        working-directory: experiments/theia-desktop-poc/generated
+        run: yarn build:electron
