@@ -27,7 +27,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes clang
+          sudo apt-get install --yes clang pkg-config libx11-dev libxkbfile-dev
       - name: Install Yarn classic
         run: npm install --global yarn@1.22.22
       - name: Install Theia application dependencies
