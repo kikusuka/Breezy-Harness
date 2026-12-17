@@ -31,7 +31,7 @@ jobs:
         run: |
           mkdir -p generated
           cd generated
-          printf '\n\n\n\n\n\n\n' | yo theia-extension --extension=empty --skip-install
+          yo theia-extension --extension=hello-world --skip-install
       - name: Install Yarn classic
         run: npm install --global yarn@1.22.22
       - name: Install generated dependencies
