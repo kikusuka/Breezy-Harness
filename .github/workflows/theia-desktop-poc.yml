@@ -38,7 +38,9 @@ jobs:
         shell: bash
         working-directory: experiments/theia-desktop-poc/generated
         run: yarn install --non-interactive
-      - name: Build Electron target
-        shell: bash
+      - name: Inspect generated scripts
         working-directory: experiments/theia-desktop-poc/generated
-        run: yarn build:electron
+        run: node -e "console.log(require('./package.json').scripts)"
+      - name: Build generated desktop application
+        working-directory: experiments/theia-desktop-poc/generated
+        run: yarn build
