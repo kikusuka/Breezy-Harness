@@ -32,12 +32,13 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@electron/rebuild": "4.0.3",
     "@theia/cli": "1.78.0",
     "electron": "45.4.1"
   },
   "scripts": {
     "bundle": "yarn rebuild && theia build --mode development",
-    "rebuild": "theia rebuild:electron",
+    "rebuild": "electron-rebuild --force",
     "start": "theia start",
     "start:debug": "yarn start --log-level=debug --remote-debugging-port=9222"
   }
