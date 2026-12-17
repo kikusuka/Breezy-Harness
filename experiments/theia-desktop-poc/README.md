@@ -4,26 +4,31 @@ This directory is an isolated experiment. It does not replace or modify the Reac
 
 ## Goal
 
-Generate the smallest Theia application with an Electron target, then prove that it builds on Windows and Linux in GitHub Actions before adding Breezy-specific runtime code.
+Prove that a minimal Theia Electron application can install and build on Windows and Linux in GitHub Actions before adding Breezy-specific runtime code.
 
-## Current scope
+## Application setup
 
-- Generate a minimal Theia application using the official Yeoman generator.
-- Build the Electron target on Windows and Linux.
-- Keep generated output ephemeral in CI until the generator's current output and dependency graph have been reviewed.
-- Do not add model execution, arbitrary terminal access, filesystem permissions, or a production Runner in this first spike.
+The `app/package.json` is a deliberately small Theia application manifest based on the official Theia "Build your own IDE/Tool" guide and the official Electron example. It uses matching, pinned Theia package versions and declares the Electron version expected by that Theia release.
 
-## Why generation happens in CI
+We do not run the Yeoman generator in CI. The generator is valid for creating both applications and extensions, but its interactive prompts made the previous CI invocation unreliable: the workflow passed an unsupported option, did not provide a usable interactive terminal, and then incorrectly expected a root-level package.json. The generator's output was therefore never a valid application build input.
 
-The official Theia guide recommends the Yeoman generator and warns that example manifests can become outdated. CI therefore generates from the pinned generator release rather than committing stale copied manifests. The generated package versions and build output are the evidence for the next decision.
+## CI checks
 
-## Known risks
+- Install the pinned Theia dependencies with Yarn classic.
+- Verify the Electron target, Electron integration package, and build script.
+- Rebuild Electron native modules and bundle the application on Windows and Linux.
+- Use Clang for the Linux native rebuild, as recommended by Theia for Electron 44+.
 
-- The generator is interactive; the workflow supplies default answers. If its prompts change, the job should fail and be corrected rather than silently selecting an unintended template.
-- Electron native dependencies may require platform-specific toolchains. Linux currently requires GCC 13+ or Clang for the Electron 44 native rebuild.
-- A green build is not proof that the app launches correctly. We still need an actual desktop smoke test when a suitable PC is available.
+A successful build does not prove the desktop app launches correctly. We still need a real launch/smoke test on a suitable PC.
+
+## Scope boundaries
+
+- No model execution, arbitrary terminal access, filesystem permissions, or production Runner in this spike.
+- No changes to the React workspace prototype.
+- No merge or adoption decision is implied by a green CI build.
 
 ## References
 
 - https://theia-ide.org/docs/composing_applications/
+- https://github.com/eclipse-theia/theia/tree/master/examples/electron
 - https://github.com/eclipse-theia/generator-theia-extension
