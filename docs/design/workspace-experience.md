@@ -24,15 +24,33 @@ Use warm neutrals as the foundation and blue as a deliberate interaction/accent 
 | `surface-muted` | `#EEEAE1` | Secondary panels and subtle grouping |
 | `surface-raised` | `#FFFFFF` | Popovers and floating surfaces |
 | `ink` | `#252A30` | Primary text; warm charcoal |
-| `ink-muted` | `#74766F` | Secondary text |
-| `line` | `#E4DED2` | Borders and separators |
-| `breezy` | `#3978B9` | Primary brand/action blue |
+| `ink-muted` | `#62645E` | Secondary text; passes AA on the defined warm-neutral and blue-tinted surfaces |
+| `line` | `#E4DED2` | Quiet decorative separators; not the sole boundary for essential controls |
+| `breezy` | `#28649A` | Primary brand/action blue; also suitable for text links and focus indicators |
 | `breezy-soft` | `#E5EFF8` | Selected states and quiet blue surfaces |
-| `success` | `#477A61` | Verified/success states |
-| `warning` | `#A87535` | Attention required |
-| `danger` | `#B65E58` | Errors and destructive actions |
+| `success` | `#37664F` | Verified/success text and status indicators |
+| `warning` | `#805018` | Attention-required text and status indicators |
+| `danger` | `#A3423D` | Error text and destructive-action emphasis |
 
-These are starting tokens, not a claim that contrast and accessibility have already been validated. Before implementation, calculate contrast for text, icons, borders and focus indicators. Adjust values where needed.
+The semantic foreground values above were adjusted after an initial WCAG contrast calculation. The following pairings are the intended defaults:
+
+| Foreground | Background | Contrast | Intended use |
+|---|---|---:|---|
+| `ink` `#252A30` | `canvas` `#F6F3EC` | 13.05:1 | Primary text |
+| `ink-muted` `#62645E` | `canvas` `#F6F3EC` | 5.41:1 | Secondary text |
+| `ink-muted` `#62645E` | `surface` `#FFFEFA` | 5.94:1 | Secondary text |
+| `ink-muted` `#62645E` | `surface-muted` `#EEEAE1` | 4.99:1 | Secondary text in grouped panels |
+| `breezy` `#28649A` | `canvas` `#F6F3EC` | 5.61:1 | Links, accent text and focus indicators |
+| `breezy` `#28649A` | `breezy-soft` `#E5EFF8` | 5.34:1 | Selected-state text and icons |
+| `success` `#37664F` | `surface` `#FFFEFA` | 6.55:1 | Success text |
+| `warning` `#805018` | `surface` `#FFFEFA` | 6.76:1 | Warning text |
+| `danger` `#A3423D` | `surface` `#FFFEFA` | 6.11:1 | Error text |
+
+Contrast ratios are calculated using the WCAG relative-luminance formula and rounded to two decimals. These text pairings exceed the WCAG AA 4.5:1 threshold for normal text. White text on the solid Breezy, success, warning and danger colours also exceeds 4.5:1 when those colours are used as filled backgrounds.
+
+Keep `line` intentionally soft for non-essential separators. Use a separate stronger control boundary, `#858176`, where a visible boundary is needed to identify an interactive component; its contrast against `canvas`, `surface` and `surface-muted` is at least 3.24:1. Use the Breezy colour for a clearly visible keyboard focus indicator. Never rely on colour alone to communicate status; pair status colour with text, iconography or another non-colour cue.
+
+This is a token-pairing check, not a complete accessibility audit. Actual component combinations, hover/pressed/disabled states, code syntax themes, charts, overlays and dark-theme values still need testing in the rendered application.
 
 ### Shape, depth and typography
 
