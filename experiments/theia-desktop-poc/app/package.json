@@ -1,0 +1,42 @@
+{
+  "private": true,
+  "name": "@breezy-harness/theia-desktop-poc",
+  "version": "0.0.0",
+  "description": "Isolated Eclipse Theia Electron feasibility experiment for Breezy Harness",
+  "license": "UNLICENSED",
+  "theia": {
+    "target": "electron",
+    "frontend": {
+      "config": {
+        "applicationName": "Breezy Harness POC",
+        "electron": {
+          "appUserModelId": "dev.breezy.harness.poc"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@theia/core": "1.78.0",
+    "@theia/editor": "1.78.0",
+    "@theia/filesystem": "1.78.0",
+    "@theia/markers": "1.78.0",
+    "@theia/messages": "1.78.0",
+    "@theia/monaco": "1.78.0",
+    "@theia/navigator": "1.78.0",
+    "@theia/preferences": "1.78.0",
+    "@theia/process": "1.78.0",
+    "@theia/terminal": "1.78.0",
+    "@theia/workspace": "1.78.0",
+    "@theia/electron": "1.78.0"
+  },
+  "devDependencies": {
+    "@theia/cli": "1.78.0",
+    "electron": "45.4.1"
+  },
+  "scripts": {
+    "bundle": "yarn rebuild && theia build --mode development",
+    "rebuild": "theia rebuild:electron --cacheRoot ..",
+    "start": "theia start",
+    "start:debug": "yarn start --log-level=debug --remote-debugging-port=9222"
+  }
+}
