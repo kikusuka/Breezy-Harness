@@ -35,7 +35,7 @@
   },
   "scripts": {
     "bundle": "yarn rebuild && theia build --mode development",
-    "rebuild": "theia rebuild:electron --cacheRoot ..",
+    "rebuild": "theia rebuild:electron",
     "start": "theia start",
     "start:debug": "yarn start --log-level=debug --remote-debugging-port=9222"
   }
