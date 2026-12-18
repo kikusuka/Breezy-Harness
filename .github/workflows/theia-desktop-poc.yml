@@ -17,7 +17,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # Theia's native dependencies use node-gyp. Pin Windows to the
+        # VS 2022 image instead of windows-latest, which can move to a
+        # newer Visual Studio release before node-gyp supports it.
+        os: [ubuntu-latest, windows-2022]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
