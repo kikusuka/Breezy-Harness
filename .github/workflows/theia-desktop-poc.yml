@@ -50,4 +50,6 @@ jobs:
       - name: Build Electron application (Windows)
         if: runner.os == 'Windows'
         working-directory: experiments/theia-desktop-poc/app
+        env:
+          GYP_MSVS_VERSION: '2022'
         run: yarn bundle
