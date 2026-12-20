@@ -58,8 +58,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          app_bin="$(find dist/linux-unpacked -maxdepth 1 -type f -executable ! -name '*.so' | head -n 1)"
-          test -n "$app_bin"
+          app_bin="dist/linux-unpacked/breezy-harness-poc"
+          if [ ! -x "$app_bin" ]; then
+            echo "Expected packaged Electron executable not found: $app_bin"
+            find dist/linux-unpacked -maxdepth 1 -type f -printf "%f\\n"
+            exit 1
+          fi
           set +e
           timeout --signal=TERM 20s xvfb-run -a "$app_bin" --no-sandbox --disable-gpu
           exit_code=$?
@@ -73,7 +77,7 @@ jobs:
         working-directory: experiments/theia-desktop-poc/app
         shell: pwsh
         run: |
-          $app = Get-ChildItem "dist/win-unpacked" -Filter "*.exe" -File | Select-Object -First 1
+          $app = Get-Item "dist/win-unpacked/breezy-harness-poc.exe" -ErrorAction SilentlyContinue
           if (-not $app) { throw "Packaged application executable not found" }
           $process = Start-Process -FilePath $app.FullName -ArgumentList @("--disable-gpu") -PassThru
           Start-Sleep -Seconds 20
@@ -87,4 +91,4 @@ jobs:
           path: |
             experiments/theia-desktop-poc/app/dist/*
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
