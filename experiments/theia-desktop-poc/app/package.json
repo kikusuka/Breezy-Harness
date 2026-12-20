@@ -39,7 +39,7 @@
   },
   "scripts": {
     "bundle": "yarn rebuild && theia build --mode development",
-    "rebuild": "theia rebuild:electron",
+    "rebuild": "electron-rebuild --force",
     "start": "theia start",
     "start:debug": "yarn start --log-level=debug --remote-debugging-port=9222",
     "package": "yarn bundle && electron-builder --publish never",
@@ -62,18 +62,21 @@
       "target": [
         "AppImage"
       ],
-      "category": "Development"
+      "category": "Development",
+      "executableName": "breezy-harness-poc"
     },
     "win": {
       "target": [
         "nsis"
-      ]
+      ],
+      "executableName": "breezy-harness-poc"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    }
+    },
+    "executableName": "breezy-harness-poc"
   }
 }
