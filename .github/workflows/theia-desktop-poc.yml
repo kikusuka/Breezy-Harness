@@ -1,0 +1,55 @@
+name: Theia desktop POC
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'experiments/theia-desktop-poc/**'
+      - '.github/workflows/theia-desktop-poc.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  scaffold-and-build:
+    name: Build Theia Electron (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Theia's native dependencies use node-gyp. Pin Windows to the
+        # VS 2022 image instead of windows-latest, which can move to a
+        # newer Visual Studio release before node-gyp supports it.
+        os: [ubuntu-latest, windows-2022]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Linux native build prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang pkg-config libx11-dev libxkbfile-dev
+      - name: Install Yarn classic
+        run: npm install --global yarn@1.22.22
+      - name: Install Theia application dependencies
+        working-directory: experiments/theia-desktop-poc/app
+        run: yarn install --non-interactive
+      - name: Verify Electron application manifest
+        working-directory: experiments/theia-desktop-poc/app
+        run: |
+          node -e "const p=require('./package.json'); if(p.theia.target!=='electron') throw new Error('Theia target must be electron'); if(!p.dependencies['@theia/electron']) throw new Error('@theia/electron dependency is missing'); if(!p.scripts.bundle) throw new Error('bundle script is missing'); console.log({target:p.theia.target,theiaVersion:p.dependencies['@theia/core'],electron:p.devDependencies.electron,scripts:p.scripts})"
+      - name: Build Electron application (Linux)
+        if: runner.os == 'Linux'
+        working-directory: experiments/theia-desktop-poc/app
+        env:
+          CC: clang
+          CXX: clang++
+        run: yarn bundle
+      - name: Build Electron application (Windows)
+        if: runner.os == 'Windows'
+        working-directory: experiments/theia-desktop-poc/app
+        env:
+          GYP_MSVS_VERSION: '2022'
+        run: yarn bundle
