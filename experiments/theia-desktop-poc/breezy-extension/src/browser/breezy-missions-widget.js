@@ -2,16 +2,10 @@ import { inject, injectable } from '@theia/core/shared/inversify';
 import { Widget } from '@theia/core/lib/browser';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
+import { parseMissions, serializeMissions, MAX_MISSIONS } from './mission-store.js';
 
-const MAX_MISSIONS = 500;
 const STORE_NAME = 'missions.json';
 
-function isMission(value) {
-    return value && typeof value.id === 'string' && value.id.length > 0
-        && typeof value.title === 'string' && value.title.trim().length > 0 && value.title.length <= 240
-        && typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
-        && ['open', 'done'].includes(value.status);
-}
 
 export class BreezyMissionsWidget extends Widget {
     static ID = 'breezy.missions';
@@ -89,13 +83,7 @@ export class BreezyMissionsWidget extends Widget {
         try {
             if (await this.fileService.exists(uri)) {
                 const raw = await this.fileService.read(uri);
-                if (raw.value.length > 1024 * 1024) throw new Error('Mission file exceeds the 1 MiB safety limit.');
-                const parsed = JSON.parse(raw.value);
-                if (!Array.isArray(parsed) || parsed.length > MAX_MISSIONS || !parsed.every(isMission)
-                    || new Set(parsed.map(item => item.id)).size !== parsed.length) {
-                    throw new Error('Mission file has an invalid format.');
-                }
-                this.items = parsed;
+                this.items = parseMissions(raw.value);
             }
             this.status.textContent = 'Saved in .breezy/missions.json';
         } catch (error) {
@@ -108,11 +96,7 @@ export class BreezyMissionsWidget extends Widget {
         if (!uri) throw new Error('Open exactly one project folder before saving missions.');
         const folder = uri.parent;
         if (!await this.fileService.exists(folder)) await this.fileService.createFolder(folder);
-        const serialized = JSON.stringify(snapshot, null, 2) + '\n';
-        if (new TextEncoder().encode(serialized).byteLength > 1024 * 1024) {
-            throw new Error('Mission file exceeds the 1 MiB safety limit.');
-        }
-        await this.fileService.write(uri, serialized);
+        await this.fileService.write(uri, serializeMissions(snapshot));
     }
 
     async enqueuePersist() {
