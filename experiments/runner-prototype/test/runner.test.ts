@@ -90,6 +90,55 @@ describe("isolated Runner prototype", () => {
     expect((await call("delete", {})).error.code).toBe("UNKNOWN_METHOD");
   });
 
+  it("rejects oversized JSONL lines without buffering them indefinitely", async () => {
+    const entry = path.resolve("experiments/runner-prototype/runner.mjs");
+    const child = spawn(process.execPath, [entry, "--workspace", workspace], { stdio: ["pipe", "pipe", "pipe"] });
+    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    const responsePromise = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Runner did not reject oversized input")), 5000);
+      lines.once("line", (line) => {
+        clearTimeout(timer);
+        resolve(JSON.parse(line));
+      });
+      child.once("error", reject);
+    });
+
+    child.stdin.write("x".repeat(1024 * 1024 + 1));
+    child.stdin.write("\n");
+    const response = await responsePromise;
+    expect(response).toMatchObject({ id: null, ok: false, error: { code: "REQUEST_TOO_LARGE" } });
+    child.stdin.end();
+    lines.close();
+    child.kill();
+  });
+
+  it("rejects duplicate request IDs while an earlier request is pending", async () => {
+    const entry = path.resolve("experiments/runner-prototype/runner.mjs");
+    const child = spawn(process.execPath, [entry, "--workspace", workspace], { stdio: ["pipe", "pipe", "pipe"] });
+    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    const responsesPromise = new Promise((resolve, reject) => {
+      const responses = [];
+      const timer = setTimeout(() => reject(new Error("Runner did not return both responses")), 5000);
+      lines.on("line", (line) => {
+        responses.push(JSON.parse(line));
+        if (responses.length === 2) {
+          clearTimeout(timer);
+          resolve(responses);
+        }
+      });
+      child.once("error", reject);
+    });
+
+    const request = JSON.stringify({ version: 1, id: "duplicate-1", method: "status" });
+    child.stdin.write(request + "\n" + request + "\n");
+    const responses = await responsesPromise;
+    expect(responses.filter((item) => item.ok).length).toBe(1);
+    expect(responses.find((item) => item.error)?.error.code).toBe("DUPLICATE_REQUEST_ID");
+    child.stdin.end();
+    lines.close();
+    child.kill();
+  });
+
   it("runs as a separate JSONL process", async () => {
     const entry = path.resolve("experiments/runner-prototype/runner.mjs");
     const child = spawn(process.execPath, [entry, "--workspace", workspace], { stdio: ["pipe", "pipe", "pipe"] });

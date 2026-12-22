@@ -2,7 +2,6 @@ import { spawn } from "node:child_process";
 import { lstat, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import readline from "node:readline";
 
 const PROTOCOL_VERSION = 1;
 const MAX_LINE_BYTES = 1024 * 1024;
@@ -205,34 +204,86 @@ async function start() {
     return;
   }
 
-  const input = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
   let queue = Promise.resolve();
   let pending = 0;
-  input.on("line", (line) => {
-    if (Buffer.byteLength(line, "utf8") > MAX_LINE_BYTES) {
-      process.stdout.write(JSON.stringify({ id: null, ok: false, error: { code: "REQUEST_TOO_LARGE", message: "Request exceeds 1 MiB." } }) + "\n");
-      return;
-    }
+  const pendingIds = new Set();
+  let buffered = Buffer.alloc(0);
+  let droppingOversizedLine = false;
+
+  const respond = (response) => {
+    process.stdout.write(JSON.stringify(response) + "\n");
+  };
+
+  const processLine = (line) => {
     if (pending >= MAX_PENDING_REQUESTS) {
-      process.stdout.write(JSON.stringify({ id: null, ok: false, error: { code: "BUSY", message: "Runner request queue is full." } }) + "\n");
+      respond({ id: null, ok: false, error: { code: "BUSY", message: "Runner request queue is full." } });
       return;
     }
+
     let request;
     try {
       request = JSON.parse(line);
     } catch {
-      process.stdout.write(JSON.stringify({ id: null, ok: false, error: { code: "INVALID_JSON", message: "Request must be valid JSON." } }) + "\n");
+      respond({ id: null, ok: false, error: { code: "INVALID_JSON", message: "Request must be valid JSON." } });
       return;
     }
+
+    const id = request && (typeof request.id === "string" || typeof request.id === "number")
+      ? request.id
+      : null;
+    if (id !== null && pendingIds.has(id)) {
+      respond({ id, ok: false, error: { code: "DUPLICATE_REQUEST_ID", message: "A request with this ID is already pending." } });
+      return;
+    }
+
     pending += 1;
+    if (id !== null) pendingIds.add(id);
     queue = queue.then(async () => {
       const response = await runner.handle(request);
-      process.stdout.write(JSON.stringify(response) + "\n");
+      respond(response);
     }).catch((error) => {
       process.stderr.write(`Runner request queue failed: ${error.message}\n`);
     }).finally(() => {
       pending -= 1;
+      if (id !== null) pendingIds.delete(id);
     });
+  };
+
+  process.stdin.on("data", (chunk) => {
+    let offset = 0;
+    while (offset < chunk.length) {
+      if (droppingOversizedLine) {
+        const newline = chunk.indexOf(0x0a, offset);
+        if (newline === -1) return;
+        droppingOversizedLine = false;
+        offset = newline + 1;
+        continue;
+      }
+
+      const newline = chunk.indexOf(0x0a, offset);
+      const end = newline === -1 ? chunk.length : newline;
+      const segment = chunk.subarray(offset, end);
+      if (buffered.length + segment.length > MAX_LINE_BYTES) {
+        buffered = Buffer.alloc(0);
+        respond({ id: null, ok: false, error: { code: "REQUEST_TOO_LARGE", message: "Request exceeds 1 MiB." } });
+        if (newline === -1) {
+          droppingOversizedLine = true;
+          return;
+        }
+        offset = newline + 1;
+        continue;
+      }
+
+      buffered = Buffer.concat([buffered, segment]);
+      if (newline === -1) return;
+      processLine(buffered.toString("utf8"));
+      buffered = Buffer.alloc(0);
+      offset = newline + 1;
+    }
+  });
+
+  process.stdin.on("end", () => {
+    if (buffered.length > 0) processLine(buffered.toString("utf8"));
   });
 }
 
