@@ -39,9 +39,31 @@ export interface PermissionDecision {
   readonly matchedPolicyIds: readonly string[];
 }
 
+const capabilities = new Set<PermissionCapability>([
+  "workspace.read",
+  "workspace.write",
+  "process.execute",
+  "network.request",
+  "browser.navigate",
+  "browser.interact",
+  "mcp.invoke",
+  "git.write",
+  "secrets.read",
+]);
+
 function assertPolicy(policy: PermissionPolicy): void {
-  if (!policy.id.trim()) throw new Error("Permission policy ID is required.");
-  if (!policy.resource.trim()) throw new Error(`Permission policy ${policy.id} requires a resource.`);
+  if (!policy || typeof policy !== "object") throw new Error("Permission policy must be an object.");
+  if (typeof policy.id !== "string" || !policy.id.trim()) throw new Error("Permission policy ID is required.");
+  if (typeof policy.resource !== "string" || !policy.resource.trim()) throw new Error(`Permission policy ${policy.id} requires a resource.`);
+  if (policy.capability !== "*" && !capabilities.has(policy.capability)) {
+    throw new Error(`Permission policy ${policy.id} has an unknown capability.`);
+  }
+  if (!["allow", "deny", "require-approval"].includes(policy.effect)) {
+    throw new Error(`Permission policy ${policy.id} has an unknown effect.`);
+  }
+  if (!["once", "task", "project", "persistent"].includes(policy.scope)) {
+    throw new Error(`Permission policy ${policy.id} has an unknown scope.`);
+  }
   if (policy.scope === "once" && !policy.requestId) {
     throw new Error(`One-time policy ${policy.id} requires requestId.`);
   }
@@ -51,7 +73,7 @@ function assertPolicy(policy: PermissionPolicy): void {
   if (policy.scope === "project" && !policy.projectId) {
     throw new Error(`Project-scoped policy ${policy.id} requires projectId.`);
   }
-  if (policy.expiresAt && Number.isNaN(Date.parse(policy.expiresAt))) {
+  if (policy.expiresAt !== undefined && (typeof policy.expiresAt !== "string" || Number.isNaN(Date.parse(policy.expiresAt)))) {
     throw new Error(`Permission policy ${policy.id} has an invalid expiry timestamp.`);
   }
 }
@@ -87,8 +109,13 @@ export function evaluatePermission(
   policies: readonly PermissionPolicy[],
   now = new Date().toISOString(),
 ): PermissionDecision {
-  if (!request.id.trim() || !request.resource.trim()) {
+  if (!request || typeof request !== "object"
+    || typeof request.id !== "string" || !request.id.trim()
+    || typeof request.resource !== "string" || !request.resource.trim()) {
     throw new Error("Permission requests require an ID and resource.");
+  }
+  if (!capabilities.has(request.capability)) {
+    throw new Error("Permission request contains an unknown capability.");
   }
   if (Number.isNaN(Date.parse(now))) throw new Error("Permission evaluation time is invalid.");
 
