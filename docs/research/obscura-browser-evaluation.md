@@ -186,3 +186,10 @@ Visual/browser fidelity also has explicit limits:
 - Playwright/CDP compatibility does not imply full Chromium Web API or CSS compatibility.
 
 These constraints strengthen the proposed split: use Obscura for agent-first navigation, DOM interaction and extraction when the site passes our compatibility tests; retain a full Chromium backend for visual QA, media, WebGL, complex web apps and workflows requiring browser-grade storage semantics.
+
+
+## Connection cost and agent concurrency
+
+The current CDP server source makes the concurrency cost explicit: each live CDP connection owns an OS thread, a current-thread Tokio runtime and its own V8 isolate. The documented default cap is 128 live connections per worker. Each connection reserves a 512 MiB native stack address range, committed on demand rather than fully resident. The server also bounds pending WebSocket handoffs and deferred messages to avoid unbounded queue growth.
+
+Implication for Breezy: do not equate "one agent = one tab" with unlimited parallelism. A single CDP connection can own multiple tabs, but JavaScript work within that connection is serialized; separate CDP connections can run concurrently, but each adds a thread and isolate. Benchmark the trade-off with realistic concurrent agents and measure resident memory, virtual address reservations, CPU contention and tail latency. The initial spike should start with a small number of browser sessions and explicit per-project/session limits, not Obscura's maximum connection count.
