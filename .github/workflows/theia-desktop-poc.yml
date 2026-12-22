@@ -32,6 +32,9 @@ jobs:
           sudo apt-get install --yes clang pkg-config libx11-dev libxkbfile-dev xvfb
       - name: Install Yarn classic
         run: npm install --global yarn@1.22.22
+      - name: Test project mission store
+        working-directory: experiments/theia-desktop-poc/breezy-extension
+        run: node --test test/*.test.mjs
       - name: Install Theia application dependencies
         working-directory: experiments/theia-desktop-poc/app
         run: yarn install --non-interactive
