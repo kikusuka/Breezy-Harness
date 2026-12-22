@@ -130,7 +130,7 @@ export function exportConfigProfile(config) {
  * show the returned changes and obtain confirmation before persisting it.
  */
 export function previewConfigImport(serialized, currentConfig, scope = "user") {
-  if (typeof serialized !== "string" || Buffer.byteLength(serialized, "utf8") > 64 * 1024) {
+  if (typeof serialized !== "string" || new TextEncoder().encode(serialized).byteLength > 64 * 1024) {
     throw new TypeError("Configuration profile must be a string no larger than 64 KiB.");
   }
   if (!["user", "workspace", "project"].includes(scope)) {
