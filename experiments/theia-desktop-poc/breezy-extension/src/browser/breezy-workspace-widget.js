@@ -178,6 +178,7 @@ export class BreezyWorkspaceWidget extends Widget {
         const roots = this.workspaceService.tryGetRoots();
         if (!roots.length) {
             this.workspaceValue.textContent = 'No project folder is open.';
+            this.updateSettings();
             return;
         }
         this.workspaceValue.replaceChildren();
