@@ -21,6 +21,7 @@ export class BreezyMissionsWidget extends Widget {
         this.node.classList.add('breezy-missions-widget');
         this.items = [];
         this.writeQueue = Promise.resolve();
+        this.loadRevision = 0;
 
         this.content = document.createElement('section');
         this.content.className = 'breezy-missions-content';
@@ -71,9 +72,10 @@ export class BreezyMissionsWidget extends Widget {
     }
 
     async load() {
+        const revision = ++this.loadRevision;
         const uri = this.getStoreUri();
-        this.items = [];
         if (!uri) {
+            this.items = [];
             this.status.textContent = this.workspaceService.tryGetRoots().length
                 ? 'Open one project folder to use its mission list.'
                 : 'Open a project folder to create project-local missions.';
@@ -81,12 +83,19 @@ export class BreezyMissionsWidget extends Widget {
             return;
         }
         try {
+            let items = [];
             if (await this.fileService.exists(uri)) {
                 const raw = await this.fileService.read(uri);
-                this.items = parseMissions(raw.value);
+                items = parseMissions(raw.value);
             }
+            // A slower read from the previous project must not overwrite the
+            // view after the user switches workspaces.
+            if (revision !== this.loadRevision || this.getStoreUri()?.toString() !== uri.toString()) return;
+            this.items = items;
             this.status.textContent = 'Saved in .breezy/missions.json';
         } catch (error) {
+            if (revision !== this.loadRevision || this.getStoreUri()?.toString() !== uri.toString()) return;
+            this.items = [];
             this.status.textContent = error instanceof Error ? error.message : 'Could not read project missions.';
         }
         this.render();
