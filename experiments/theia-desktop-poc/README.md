@@ -49,3 +49,7 @@ Artifacts are attached to the successful **Theia desktop POC** GitHub Actions ru
 - https://theia-ide.org/docs/preferences/
 - https://github.com/eclipse-theia/theia/tree/master/examples/electron
 - https://www.electron.build/
+
+## Project-local missions
+
+The Breezy extension includes a Missions view for one open project folder. User-created task records are stored in `.breezy/missions.json` inside that project and reload when the workspace is reopened. The view supports adding, completing, and reopening tasks. It is a local task list only: it does not start agents, run commands, or claim mission execution. The file is limited to 500 records and 1 MiB; malformed or oversized data is reported instead of being silently replaced.
