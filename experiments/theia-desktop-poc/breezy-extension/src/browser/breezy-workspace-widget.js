@@ -60,7 +60,7 @@ export class BreezyWorkspaceWidget extends Widget {
         this.modeSelect = this.createSelect('Settings mode', [
             ['standard', 'Standard'],
             ['developer', 'Developer']
-        ], value => this.preferenceService.set('breezy.mode', value, PreferenceScope.User));
+        ], value => this.setPreference('breezy.mode', value, PreferenceScope.User));
         this.settings.appendChild(this.modeSelect.row);
 
         this.advancedSettings = document.createElement('div');
@@ -70,19 +70,19 @@ export class BreezyWorkspaceWidget extends Widget {
         this.repositorySelect = this.createSelect('Repositories per workspace', [
             ['single', 'One repository'],
             ['multiple', 'Multiple repositories']
-        ], value => this.preferenceService.set('breezy.workspace.repositoryMode', value, PreferenceScope.Workspace));
+        ], value => this.setPreference('breezy.workspace.repositoryMode', value, PreferenceScope.Workspace));
         this.advancedSettings.appendChild(this.repositorySelect.row);
 
         this.agentsSelect = this.createSelect('Agents per project', [
             ['single', 'One agent'],
             ['multiple', 'Multiple agents']
-        ], value => this.preferenceService.set('breezy.workspace.agentsPerProject', value, PreferenceScope.Workspace));
+        ], value => this.setPreference('breezy.workspace.agentsPerProject', value, PreferenceScope.Workspace));
         this.advancedSettings.appendChild(this.agentsSelect.row);
 
         this.contextSelect = this.createSelect('Agent context', [
             ['isolated', 'Isolated'],
             ['shared', 'Shared']
-        ], value => this.preferenceService.set('breezy.workspace.agentContext', value, PreferenceScope.Workspace));
+        ], value => this.setPreference('breezy.workspace.agentContext', value, PreferenceScope.Workspace));
         this.advancedSettings.appendChild(this.contextSelect.row);
 
         this.layoutToggle = document.createElement('label');
@@ -90,7 +90,7 @@ export class BreezyWorkspaceWidget extends Widget {
         this.layoutCheckbox = document.createElement('input');
         this.layoutCheckbox.type = 'checkbox';
         this.layoutCheckbox.addEventListener('change', () => {
-            void this.preferenceService.set('breezy.workspace.adaptiveLayout', this.layoutCheckbox.checked, PreferenceScope.Workspace);
+            void this.setPreference('breezy.workspace.adaptiveLayout', this.layoutCheckbox.checked, PreferenceScope.Workspace);
         });
         this.layoutToggle.append(this.layoutCheckbox, document.createTextNode('Adaptive layout'));
         this.advancedSettings.appendChild(this.layoutToggle);
@@ -99,6 +99,10 @@ export class BreezyWorkspaceWidget extends Widget {
         this.settingsNote.className = 'breezy-workspace-settings-note';
         this.settingsNote.textContent = 'Developer Mode reveals more controls. It never bypasses approvals or changes execution permissions.';
         this.settings.appendChild(this.settingsNote);
+        this.settingsError = document.createElement('p');
+        this.settingsError.className = 'breezy-workspace-settings-error';
+        this.settingsError.setAttribute('role', 'alert');
+        this.settings.appendChild(this.settingsError);
 
         const boundary = document.createElement('div');
         boundary.className = 'breezy-workspace-boundary';
@@ -116,6 +120,16 @@ export class BreezyWorkspaceWidget extends Widget {
             this.workspaceListener.dispose();
             this.preferenceListener.dispose();
         });
+    }
+
+    async setPreference(key, value, scope) {
+        this.settingsError.textContent = '';
+        try {
+            await this.preferenceService.set(key, value, scope);
+        } catch (error) {
+            this.settingsError.textContent = error instanceof Error ? error.message : 'Could not save this setting.';
+            this.updateSettings();
+        }
     }
 
     createSelect(label, options, onChange) {
@@ -144,6 +158,20 @@ export class BreezyWorkspaceWidget extends Widget {
         this.agentsSelect.select.value = this.preferenceService.get('breezy.workspace.agentsPerProject', 'multiple');
         this.contextSelect.select.value = this.preferenceService.get('breezy.workspace.agentContext', 'isolated');
         this.layoutCheckbox.checked = this.preferenceService.get('breezy.workspace.adaptiveLayout', true);
+        const hasWorkspace = this.workspaceService.tryGetRoots().length > 0;
+        for (const control of [
+            this.repositorySelect.select,
+            this.agentsSelect.select,
+            this.contextSelect.select,
+            this.layoutCheckbox
+        ]) {
+            control.disabled = !hasWorkspace;
+        }
+        if (!hasWorkspace) {
+            this.settingsNote.textContent = 'Open a project folder to configure workspace-scoped options.';
+        } else {
+            this.settingsNote.textContent = 'Developer Mode reveals more controls. It never bypasses approvals or changes execution permissions.';
+        }
     }
 
     updateWorkspace() {
@@ -160,6 +188,7 @@ export class BreezyWorkspaceWidget extends Widget {
             item.title = root.resource.toString();
             this.workspaceValue.appendChild(item);
         }
+        this.updateSettings();
     }
 }
 
