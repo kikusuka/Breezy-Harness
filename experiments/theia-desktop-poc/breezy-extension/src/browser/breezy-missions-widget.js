@@ -113,7 +113,7 @@ export class BreezyMissionsWidget extends Widget {
 
     async enqueuePersist() {
         const snapshot = this.items.map(item => ({ ...item }));
-        this.writeQueue = this.writeQueue.then(async () => {
+        this.writeQueue = this.writeQueue.catch(() => undefined).then(async () => {
             const previous = this.items;
             this.items = snapshot;
             try {
