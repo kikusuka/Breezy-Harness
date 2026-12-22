@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import { createServer } from "node:http";
 
 const executable = process.argv[2];
 if (!executable) {
@@ -122,6 +123,31 @@ try {
     throw new Error("Snapshot did not contain expected page content: " + snapshotText);
   }
 
+  const localServerHits = { count: 0 };
+  const localServer = createServer((_request, response) => {
+    localServerHits.count += 1;
+    response.end("private service must not be reached");
+  });
+  await new Promise((resolve, reject) => {
+    localServer.once("error", reject);
+    localServer.listen(0, "127.0.0.1", resolve);
+  });
+  try {
+    const address = localServer.address();
+    const denied = await rpc("tools/call", {
+      name: "browser_navigate",
+      arguments: { url: "http://127.0.0.1:" + address.port + "/private" },
+    });
+    if (!denied.result?.isError) {
+      throw new Error("Obscura did not block navigation to a loopback address.");
+    }
+    if (localServerHits.count !== 0) {
+      throw new Error("Obscura reached a loopback service despite the default SSRF policy.");
+    }
+  } finally {
+    await new Promise((resolve) => localServer.close(resolve));
+  }
+
   const screenshot = await rpc("tools/call", {
     name: "browser_screenshot",
     arguments: {},
@@ -142,6 +168,7 @@ try {
     requiredTools: ["browser_navigate", "browser_snapshot", "browser_click", "browser_fill", "browser_screenshot"],
     fillAndClickVerified: true,
     screenshotVerified: true,
+    loopbackNavigationBlocked: true,
     snapshotContainsExpectedContent: true,
   }, null, 2) + "\n");
 } catch (error) {
