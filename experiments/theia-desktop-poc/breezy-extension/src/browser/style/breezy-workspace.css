@@ -1,121 +1,22 @@
-.breezy-workspace-widget {
-    color: var(--theia-ui-font-color1);
-}
-
-.breezy-workspace-content {
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 18px;
-    max-width: 420px;
-}
-
-.breezy-workspace-content h2 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-}
-
-.breezy-workspace-description {
-    margin: 0;
-    color: var(--theia-descriptionForeground);
-    line-height: 1.5;
-}
-
-.breezy-workspace-section-label {
-    margin-top: 12px;
-    color: var(--theia-descriptionForeground);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.09em;
-}
-
-.breezy-workspace-value {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.breezy-workspace-root {
-    overflow-wrap: anywhere;
-    padding: 9px 11px;
-    border: 1px solid var(--theia-panel-border);
-    border-radius: 7px;
-    background: var(--theia-sideBar-background);
-}
-
-.breezy-workspace-open {
-    align-self: flex-start;
-    border: 1px solid var(--theia-button-border, transparent);
-    border-radius: 6px;
-    padding: 7px 12px;
-    color: var(--theia-button-foreground);
-    background: var(--theia-button-background);
-    cursor: pointer;
-}
-
-.breezy-workspace-open:hover {
-    background: var(--theia-button-hoverBackground);
-}
-
-.breezy-workspace-settings {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-}
-
-.breezy-workspace-setting-row {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    color: var(--theia-descriptionForeground);
-    font-size: 12px;
-}
-
-.breezy-workspace-select {
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 30px;
-    padding: 4px 7px;
-    border: 1px solid var(--theia-dropdown-border);
-    border-radius: 5px;
-    color: var(--theia-dropdown-foreground);
-    background: var(--theia-dropdown-background);
-}
-
-.breezy-workspace-select:disabled,
-.breezy-workspace-toggle input:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
-.breezy-workspace-toggle {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-}
-
-.breezy-workspace-settings-note {
-    margin: 0;
-    color: var(--theia-descriptionForeground);
-    font-size: 11px;
-    line-height: 1.45;
-}
-
-.breezy-workspace-settings-error {
-    margin: 0;
-    color: var(--theia-errorForeground);
-    font-size: 11px;
-    line-height: 1.45;
-}
-
-.breezy-workspace-boundary {
-    margin-top: 12px;
-    padding: 10px 11px;
-    border-left: 3px solid var(--theia-descriptionForeground);
-    color: var(--theia-descriptionForeground);
-    font-size: 12px;
-    line-height: 1.45;
-}
+/* Cool, clear and grounded. Host theme variables remain the accessible fallback. */
+.breezy-workspace-widget { color: var(--theia-ui-font-color1); background: var(--breezy-canvas, var(--theia-sideBar-background)); }
+.breezy-workspace-content { box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 520px; padding: 22px; }
+.breezy-workspace-content h2 { margin: 0; color: var(--breezy-ink, var(--theia-ui-font-color1)); font-size: 22px; font-weight: 650; letter-spacing: -0.035em; }
+.breezy-workspace-description { max-width: 46ch; margin: -5px 0 2px; color: var(--breezy-muted, var(--theia-descriptionForeground)); font-size: 13px; line-height: 1.65; }
+.breezy-workspace-section-label { margin-top: 14px; color: var(--breezy-blue, var(--theia-descriptionForeground)); font-size: 10px; font-weight: 750; letter-spacing: 0.12em; }
+.breezy-workspace-value { display: flex; flex-direction: column; gap: 8px; }
+.breezy-workspace-root { overflow-wrap: anywhere; padding: 12px 14px; border: 1px solid var(--breezy-line, var(--theia-panel-border)); border-radius: 10px; background: var(--breezy-surface, var(--theia-editor-background)); color: var(--breezy-ink, var(--theia-ui-font-color1)); box-shadow: 0 1px 2px rgb(30 55 80 / 4%); }
+.breezy-workspace-open { align-self: flex-start; min-height: 36px; border: 1px solid var(--breezy-blue, var(--theia-button-border, transparent)); border-radius: 8px; padding: 8px 14px; color: var(--breezy-button-ink, var(--theia-button-foreground)); background: var(--breezy-blue, var(--theia-button-background)); font-weight: 650; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease; }
+.breezy-workspace-open:hover { background: var(--breezy-blue-hover, var(--theia-button-hoverBackground)); }
+.breezy-workspace-open:active { transform: translateY(1px); }
+.breezy-workspace-open:focus-visible, .breezy-workspace-select:focus-visible, .breezy-workspace-toggle input:focus-visible { outline: 2px solid var(--breezy-focus, var(--theia-focusBorder)); outline-offset: 2px; }
+.breezy-workspace-settings { display: flex; flex-direction: column; gap: 11px; padding: 14px; border: 1px solid var(--breezy-line, var(--theia-panel-border)); border-radius: 12px; background: var(--breezy-surface, var(--theia-editor-background)); }
+.breezy-workspace-setting-row { display: flex; flex-direction: column; gap: 6px; color: var(--breezy-muted, var(--theia-descriptionForeground)); font-size: 12px; font-weight: 550; }
+.breezy-workspace-select { box-sizing: border-box; width: 100%; min-height: 34px; padding: 5px 9px; border: 1px solid var(--breezy-line-strong, var(--theia-dropdown-border)); border-radius: 7px; color: var(--breezy-ink, var(--theia-dropdown-foreground)); background: var(--breezy-control, var(--theia-dropdown-background)); }
+.breezy-workspace-select:disabled, .breezy-workspace-toggle input:disabled { opacity: 0.55; cursor: not-allowed; }
+.breezy-workspace-toggle { display: flex; align-items: center; gap: 9px; color: var(--breezy-ink, var(--theia-ui-font-color1)); font-size: 12px; }
+.breezy-workspace-toggle input { accent-color: var(--breezy-blue, var(--theia-focusBorder)); }
+.breezy-workspace-settings-note { margin: 0; color: var(--breezy-muted, var(--theia-descriptionForeground)); font-size: 11px; line-height: 1.5; }
+.breezy-workspace-settings-error { margin: 0; color: var(--theia-errorForeground); font-size: 11px; line-height: 1.45; }
+.breezy-workspace-boundary { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--breezy-line, var(--theia-panel-border)); border-left: 3px solid var(--breezy-blue, var(--theia-descriptionForeground)); border-radius: 8px; color: var(--breezy-muted, var(--theia-descriptionForeground)); background: var(--breezy-info-surface, var(--theia-editor-background)); font-size: 12px; line-height: 1.55; }
+@media (prefers-reduced-motion: reduce) { .breezy-workspace-open { transition: none; } }
