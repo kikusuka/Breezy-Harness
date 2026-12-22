@@ -1,0 +1,229 @@
+import { spawn } from "node:child_process";
+import { constants } from "node:fs";
+import { lstat, readFile, readdir, realpath, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import readline from "node:readline";
+
+const PROTOCOL_VERSION = 1;
+const MAX_LINE_BYTES = 1024 * 1024;
+const MAX_FILE_BYTES = 1024 * 1024;
+const MAX_OUTPUT_BYTES = 64 * 1024;
+const COMMAND_TIMEOUT_MS = 10_000;
+
+class RunnerError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+function isWithin(root, target) {
+  const relative = path.relative(root, target);
+  return relative === "" || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative));
+}
+
+function validateRelativePath(value) {
+  if (typeof value !== "string" || value.length === 0 || value.includes("\0") || path.isAbsolute(value)) {
+    throw new RunnerError("INVALID_PATH", "A non-empty workspace-relative path is required.");
+  }
+  if (/^[a-zA-Z]:/.test(value) || value.split(/[\\/]+/).includes("..")) {
+    throw new RunnerError("INVALID_PATH", "Absolute paths and parent-directory traversal are not allowed.");
+  }
+  return value;
+}
+
+export async function createRunner(workspacePath) {
+  const root = await realpath(path.resolve(workspacePath));
+  const rootInfo = await lstat(root);
+  if (!rootInfo.isDirectory()) throw new RunnerError("INVALID_WORKSPACE", "Workspace root must be a directory.");
+
+  async function resolveExisting(relativePath) {
+    const relative = validateRelativePath(relativePath);
+    const lexical = path.resolve(root, relative);
+    if (!isWithin(root, lexical)) throw new RunnerError("OUTSIDE_WORKSPACE", "Path is outside the selected workspace.");
+    let canonical;
+    try {
+      canonical = await realpath(lexical);
+    } catch (error) {
+      if (error?.code === "ENOENT") throw new RunnerError("NOT_FOUND", "Workspace path does not exist.");
+      throw error;
+    }
+    if (!isWithin(root, canonical)) throw new RunnerError("OUTSIDE_WORKSPACE", "Symlink target is outside the selected workspace.");
+    return canonical;
+  }
+
+  async function resolveWriteTarget(relativePath) {
+    const relative = validateRelativePath(relativePath);
+    const lexical = path.resolve(root, relative);
+    if (!isWithin(root, lexical) || lexical === root) {
+      throw new RunnerError("OUTSIDE_WORKSPACE", "Write target must be a file inside the selected workspace.");
+    }
+    const parent = await realpath(path.dirname(lexical));
+    if (!isWithin(root, parent)) throw new RunnerError("OUTSIDE_WORKSPACE", "Parent directory is outside the selected workspace.");
+    const target = path.join(parent, path.basename(lexical));
+    try {
+      const info = await lstat(target);
+      if (info.isSymbolicLink()) throw new RunnerError("SYMLINK_WRITE_DENIED", "Writing through symbolic links is not allowed.");
+      if (!info.isFile()) throw new RunnerError("INVALID_TARGET", "Write target must be a regular file.");
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+    return target;
+  }
+
+  async function runDiagnostic(command, args) {
+    const allowed = new Map([
+      ["node", ["--version"]],
+      ["git", ["--version"]],
+      ["npm", ["--version"]],
+    ]);
+    const expected = allowed.get(command);
+    if (!expected || !Array.isArray(args) || args.length !== expected.length || args.some((arg, index) => arg !== expected[index])) {
+      throw new RunnerError("COMMAND_NOT_ALLOWED", "Only the exact diagnostic commands node --version, git --version and npm --version are allowed.");
+    }
+
+    return await new Promise((resolve, reject) => {
+      const child = spawn(command, expected, {
+        cwd: root,
+        shell: false,
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      let stdout = "";
+      let stderr = "";
+      let outputBytes = 0;
+      let timedOut = false;
+      let outputExceeded = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        child.kill();
+      }, COMMAND_TIMEOUT_MS);
+
+      const collect = (target) => (chunk) => {
+        outputBytes += chunk.length;
+        if (outputBytes > MAX_OUTPUT_BYTES) {
+          outputExceeded = true;
+          child.kill();
+          return;
+        }
+        if (target === "stdout") stdout += chunk.toString("utf8");
+        else stderr += chunk.toString("utf8");
+      };
+      child.stdout.on("data", collect("stdout"));
+      child.stderr.on("data", collect("stderr"));
+      child.once("error", (error) => {
+        clearTimeout(timer);
+        reject(new RunnerError("PROCESS_START_FAILED", error.message));
+      });
+      child.once("close", (code) => {
+        clearTimeout(timer);
+        if (outputExceeded) return reject(new RunnerError("OUTPUT_LIMIT", "Command output exceeded the 64 KiB limit."));
+        if (timedOut) return reject(new RunnerError("COMMAND_TIMEOUT", "Command exceeded the 10 second time limit."));
+        resolve({ exitCode: code ?? -1, stdout, stderr });
+      });
+    });
+  }
+
+  async function handle(request) {
+    const id = request && (typeof request.id === "string" || typeof request.id === "number") ? request.id : null;
+    try {
+      if (!request || typeof request !== "object" || Array.isArray(request) || id === null) {
+        throw new RunnerError("INVALID_REQUEST", "Each request must be an object with a string or numeric id.");
+      }
+      if (request.version !== PROTOCOL_VERSION) throw new RunnerError("VERSION_MISMATCH", "Unsupported Runner protocol version.");
+      if (typeof request.method !== "string") throw new RunnerError("INVALID_REQUEST", "Request method is required.");
+
+      let result;
+      switch (request.method) {
+        case "status":
+          result = { protocolVersion: PROTOCOL_VERSION, state: "ready" };
+          break;
+        case "list": {
+          const directory = request.path ? await resolveExisting(request.path) : root;
+          const info = await lstat(directory);
+          if (!info.isDirectory()) throw new RunnerError("NOT_DIRECTORY", "Requested path is not a directory.");
+          const entries = await readdir(directory, { withFileTypes: true });
+          result = entries.map((entry) => ({
+            name: entry.name,
+            kind: entry.isDirectory() ? "directory" : entry.isFile() ? "file" : entry.isSymbolicLink() ? "symlink" : "other",
+          }));
+          break;
+        }
+        case "read": {
+          const file = await resolveExisting(request.path);
+          const info = await lstat(file);
+          if (!info.isFile()) throw new RunnerError("NOT_FILE", "Requested path is not a regular file.");
+          if (info.size > MAX_FILE_BYTES) throw new RunnerError("FILE_TOO_LARGE", "Files larger than 1 MiB cannot be read by this prototype.");
+          result = { content: await readFile(file, "utf8") };
+          break;
+        }
+        case "write": {
+          if (typeof request.content !== "string") throw new RunnerError("INVALID_REQUEST", "Write content must be a string.");
+          if (Buffer.byteLength(request.content, "utf8") > MAX_FILE_BYTES) throw new RunnerError("FILE_TOO_LARGE", "Writes are limited to 1 MiB.");
+          const file = await resolveWriteTarget(request.path);
+          await writeFile(file, request.content, { encoding: "utf8", flag: "w", mode: 0o600 });
+          result = { written: true, bytes: Buffer.byteLength(request.content, "utf8") };
+          break;
+        }
+        case "run":
+          result = await runDiagnostic(request.command, request.args);
+          break;
+        default:
+          throw new RunnerError("UNKNOWN_METHOD", `Unknown Runner method: ${request.method}`);
+      }
+      return { id, ok: true, result };
+    } catch (error) {
+      return {
+        id,
+        ok: false,
+        error: {
+          code: error instanceof RunnerError ? error.code : "OPERATION_FAILED",
+          message: error instanceof Error ? error.message : "Unknown Runner failure.",
+        },
+      };
+    }
+  }
+
+  return { handle, workspaceRoot: root };
+}
+
+async function start() {
+  const workspaceIndex = process.argv.indexOf("--workspace");
+  const workspacePath = workspaceIndex >= 0 ? process.argv[workspaceIndex + 1] : null;
+  if (!workspacePath) {
+    process.stderr.write("Usage: node runner.mjs --workspace <directory>\n");
+    process.exitCode = 2;
+    return;
+  }
+
+  let runner;
+  try {
+    runner = await createRunner(workspacePath);
+  } catch (error) {
+    process.stderr.write(`Runner startup failed: ${error.message}\n`);
+    process.exitCode = 2;
+    return;
+  }
+
+  const input = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  input.on("line", async (line) => {
+    if (Buffer.byteLength(line, "utf8") > MAX_LINE_BYTES) {
+      process.stdout.write(JSON.stringify({ id: null, ok: false, error: { code: "REQUEST_TOO_LARGE", message: "Request exceeds 1 MiB." } }) + "\n");
+      return;
+    }
+    let request;
+    try {
+      request = JSON.parse(line);
+    } catch {
+      process.stdout.write(JSON.stringify({ id: null, ok: false, error: { code: "INVALID_JSON", message: "Request must be valid JSON." } }) + "\n");
+      return;
+    }
+    const response = await runner.handle(request);
+    process.stdout.write(JSON.stringify(response) + "\n");
+  });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  start();
+}
