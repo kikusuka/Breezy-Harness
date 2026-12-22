@@ -84,7 +84,7 @@ try {
     if (!names.has(required)) throw new Error("Missing expected Obscura MCP tool: " + required);
   }
 
-  const html = "<!doctype html><html><head><title>Breezy Obscura Smoke</title></head><body><main id='proof'>Obscura MCP browser is alive</main></body></html>";
+  const html = "<!doctype html><html><head><title>Breezy Obscura Smoke</title></head><body><input id='name'><button id='go' onclick=\"document.querySelector('#proof').textContent='Hello '+document.querySelector('#name').value\">Go</button><main id='proof'>Obscura MCP browser is alive</main></body></html>";
   const url = "data:text/html," + encodeURIComponent(html);
   const navigation = await rpc("tools/call", {
     name: "browser_navigate",
@@ -92,6 +92,22 @@ try {
   });
   if (navigation.result?.isError) {
     throw new Error("browser_navigate failed: " + textContent(navigation.result));
+  }
+
+  const fill = await rpc("tools/call", {
+    name: "browser_fill",
+    arguments: { selector: "#name", value: "Breezy" },
+  });
+  if (fill.result?.isError) {
+    throw new Error("browser_fill failed: " + textContent(fill.result));
+  }
+
+  const click = await rpc("tools/call", {
+    name: "browser_click",
+    arguments: { selector: "#go" },
+  });
+  if (click.result?.isError) {
+    throw new Error("browser_click failed: " + textContent(click.result));
   }
 
   const snapshot = await rpc("tools/call", {
@@ -102,7 +118,7 @@ try {
     throw new Error("browser_snapshot failed: " + textContent(snapshot.result));
   }
   const snapshotText = textContent(snapshot.result);
-  if (!snapshotText.includes("Breezy Obscura Smoke") || !snapshotText.includes("Obscura MCP browser is alive")) {
+  if (!snapshotText.includes("Breezy Obscura Smoke") || !snapshotText.includes("Hello Breezy")) {
     throw new Error("Snapshot did not contain expected page content: " + snapshotText);
   }
 
@@ -112,6 +128,7 @@ try {
     protocolVersion: initialized.result.protocolVersion,
     toolCount: tools.length,
     requiredTools: ["browser_navigate", "browser_snapshot", "browser_click", "browser_fill"],
+    fillAndClickVerified: true,
     snapshotContainsExpectedContent: true,
   }, null, 2) + "\n");
 } catch (error) {
