@@ -154,3 +154,16 @@ Adopt Obscura as the default agent browser only if it passes Breezy's compatibil
 - [Manage identities](https://github.com/h4ckf0r0day/obscura/blob/main/docs/Manage-identities.md)
 - [Production operations](https://github.com/h4ckf0r0day/obscura/blob/main/docs/Run-in-production-at-scale.md)
 - [Upstream benchmark repository and results](https://github.com/h4ckf0r0day/obscura-benchmark)
+
+
+## Release and threat-model review
+
+The latest GitHub release visible during this review is **v0.2.9 (2026-12-10)**. Its notes include named identities, opt-in persistent fingerprint seeds, stealth OS selection, improved Playwright iframe automation, compact MCP tool discovery, and screenshot/screencast optimizations. It also documents fail-closed behavior for invalid explicit proxy configurations and masked proxy credentials. For an initial spike, pin this release rather than tracking `main`; record its asset checksum and verify the release signature/provenance.
+
+The upstream security policy explicitly treats SSRF/egress, availability/watchdog bypass, Rust memory safety, cross-origin/session data exposure, process/data integrity and TLS/identity correctness as security-report scope. This is useful evidence that the project recognizes browser-engine attack surfaces; it is not a substitute for Breezy's own threat model.
+
+A particularly important deployment detail: Obscura executes untrusted page JavaScript inside V8 in the Obscura process. The upstream Docker image runs as a non-root UID so a V8 compromise inherits reduced process privileges, not root. Breezy should similarly run browser workers with the least OS privilege practical and keep them separate from the Runner's filesystem/process capabilities. Treat Obscura as an untrusted-content execution component, not as a sandbox boundary.
+
+Upstream also documents that a non-writable profile directory can cause cookie persistence to fail quietly in some container setups. Breezy must verify profile persistence with a real write/read health check; a zero exit code is not proof that session state was saved.
+
+The current upstream benchmark results remain pinned to an older commit than v0.2.9. Re-run the benchmark suite against the exact pinned release before using the headline performance or conformance figures for an adoption decision.
