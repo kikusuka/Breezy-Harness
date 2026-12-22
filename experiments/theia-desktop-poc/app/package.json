@@ -29,7 +29,8 @@
     "@theia/workspace": "1.78.0",
     "@theia/electron": "1.78.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "@breezy-harness/theia-extension": "file:../breezy-extension"
   },
   "devDependencies": {
     "@electron/rebuild": "4.0.3",
