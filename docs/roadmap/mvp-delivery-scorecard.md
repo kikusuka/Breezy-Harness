@@ -24,7 +24,9 @@ This scorecard defines a first usable developer MVP, not every long-term Breezy 
 
 ## Current honest baseline
 
-The repository has meaningful architecture, UI design, a React prototype, a deterministic lifecycle foundation, a packaged Theia desktop feasibility build, a first native Theia workspace view, a separate-process Runner prototype with cross-platform protocol regression tests, an Obscura browser spike, and a pure permission-policy evaluator. It does **not** yet have a usable end-to-end agent development workflow.
+The repository has meaningful architecture, UI design, a React prototype, a deterministic lifecycle foundation, a packaged Theia desktop feasibility build, a first native Theia workspace view, a separate-process Runner prototype with cross-platform protocol regression tests, an Obscura browser spike, and a pure permission-policy evaluator. The Developer Mode configuration foundation now also defines layered defaults/user/workspace/project settings, validation, user-controlled repository/agent topology, and mode-specific settings visibility. It is a tested pure module, not yet persisted or connected to the desktop settings UI.
+
+It does **not** yet have a usable end-to-end agent development workflow.
 
 The desktop POC packaging and startup still require a fresh successful Windows/Linux run with the Breezy extension included. The Runner prototype proves a versioned JSONL process seam, bounded request framing and basic workspace-scoped operations; it does not prove OS-enforced isolation, robust filesystem race protection, permission approvals, durable operation records, or integration with Theia. The permission evaluator proves deterministic policy decisions only; it does not enforce them at the process boundary. Obscura's passing fixture proves the binary/MCP interface works on both OSes, not broad website compatibility or a Breezy integration. Agents cannot yet execute real development tasks through this stack.
 
@@ -52,6 +54,7 @@ A user can:
 - Harden the independent Runner with OS IPC, authentication, OS-enforced isolation, workspace path validation and graceful shutdown.
 - Add process execution with structured argv, explicit executable allowlist, cancellation, bounded output and timeout.
 - Enforce the permission evaluator immediately before each protected operation and persist decisions/approvals.
+- Persist and migrate Developer Mode configuration profiles; bind settings to Theia.
 
 ### Real product workflow
 - Connect Theia workspace and terminal presentation to Runner services.
