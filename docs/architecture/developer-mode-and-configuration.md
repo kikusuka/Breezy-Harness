@@ -35,7 +35,7 @@ Resolve configuration in this order, with later layers taking precedence:
 
 A project can override a user default without mutating the user's profile. Configuration is versioned and validated at load and write boundaries. Unknown keys and invalid values fail visibly; they are not silently accepted. Migrations must be explicit, deterministic and tested before a new schema version is shipped.
 
-The executable contract in `packages/config/src/config.js` implements defaults, layered merge, strict validation and settings-visibility profiles. It is pure and currently has no standalone persistence adapter.
+The executable contract in `packages/config/src/config.js` implements defaults, layered merge, strict validation, settings-visibility profiles, validated profile export and import preview. Import preview returns a change list and requires confirmation; it does not persist or apply imported settings. The module is pure and currently has no standalone persistence adapter.
 
 The Theia extension registers native preferences for the initial settings:
 - `breezy.mode` at user scope.
@@ -75,9 +75,9 @@ Profiles may be exported as versioned, non-secret configuration. Imports are val
 4. User repository/agent/context choices are preserved.
 5. Mode switching does not alter permissions or in-flight operations.
 6. Config revisions are captured by newly started operations.
-7. Import/export excludes secrets and requires an explicit preview/confirmation.
+7. Export validates against the allowlisted schema; import rejects unknown keys, bounds input size and returns a preview that requires explicit confirmation before any future persistence adapter applies it.
 8. Windows and Linux desktop builds expose the same settings semantics.
 
 ## Not claimed yet
 
-This change delivers a pure config foundation, preference-backed controls for the first four workspace choices, a tested Core authorization helper and config revision capture on run creation. It does not deliver the full settings center, durable config profile migrations, import/export, complete live/restart metadata, persistent approval records, or Runner/Core IPC enforcement. Desktop packaging and launch with the updated Theia preference schema still require the current cross-platform workflow to pass.
+This change delivers a pure config foundation, preference-backed controls for the first four workspace choices, a tested Core authorization helper and config revision capture on run creation. It does not deliver the full settings center, durable config profile migrations or persistence, import/export UI or apply/confirmation workflow, complete live/restart metadata, persistent approval records, or Runner/Core IPC enforcement. Desktop packaging and launch with the updated Theia preference schema still require the current cross-platform workflow to pass.
