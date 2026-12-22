@@ -53,7 +53,8 @@ export class BreezyWorkspaceWidget extends Widget {
 
         this.node.appendChild(this.content);
         this.updateWorkspace();
-        this.workspaceService.onWorkspaceChanged(() => this.updateWorkspace());
+        this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => this.updateWorkspace());
+        this.disposed.connect(() => this.workspaceListener.dispose());
     }
 
     updateWorkspace() {
