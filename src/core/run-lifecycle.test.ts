@@ -21,10 +21,17 @@ describe("run lifecycle", () => {
       id: "run-1",
       status: "created",
       revision: 0,
+      configRevision: 0,
       createdAt: start,
       updatedAt: start,
       evidence: [],
     });
+  });
+
+  it("captures the effective configuration revision at run creation", () => {
+    expect(createRun("run-config", start, 12).configRevision).toBe(12);
+    expect(() => createRun("run-config", start, -1)).toThrow("non-negative safe integer");
+    expect(() => createRun("run-config", start, 1.5)).toThrow("non-negative safe integer");
   });
 
   it("advances through legal transitions without mutating the previous snapshot", () => {

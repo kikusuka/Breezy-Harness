@@ -23,6 +23,8 @@ export interface RunSnapshot {
   readonly id: string;
   readonly status: RunStatus;
   readonly revision: number;
+  /** Effective configuration revision captured when this run is created. */
+  readonly configRevision: number;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly evidence: readonly RunEvidence[];
@@ -52,17 +54,21 @@ function assertTimestamp(value: string, field: string): void {
   }
 }
 
-export function createRun(id: string, at = new Date().toISOString()): RunSnapshot {
+export function createRun(id: string, at = new Date().toISOString(), configRevision = 0): RunSnapshot {
   if (!id.trim()) {
     throw new Error("A run ID is required.");
   }
 
   assertTimestamp(at, "creation");
+  if (!Number.isSafeInteger(configRevision) || configRevision < 0) {
+    throw new Error("A run configuration revision must be a non-negative safe integer.");
+  }
 
   return {
     id,
     status: "created",
     revision: 0,
+    configRevision,
     createdAt: at,
     updatedAt: at,
     evidence: [],

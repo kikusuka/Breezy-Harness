@@ -24,9 +24,11 @@ This scorecard defines a first usable developer MVP, not every long-term Breezy 
 
 ## Current honest baseline
 
-The repository has meaningful architecture, UI design, a React prototype, a deterministic lifecycle foundation, a packaged Theia desktop feasibility build, a first native Theia workspace view, a separate-process Runner prototype with cross-platform protocol regression tests, an Obscura browser spike, and a pure permission-policy evaluator. It does **not** yet have a usable end-to-end agent development workflow.
+The repository has meaningful architecture, UI design, a React prototype, a deterministic lifecycle foundation, a packaged Theia desktop feasibility build, a first native Theia workspace view, a separate-process Runner prototype with cross-platform protocol regression tests, an Obscura browser spike, and a pure permission-policy evaluator. The Developer Mode configuration foundation defines layered defaults/user/workspace/project settings, strict validation, user-controlled repository/agent topology and settings visibility. It also has schema-validated profile export and a bounded import-preview function that rejects unknown fields and requires confirmation before persistence. The Theia workspace view now exposes real preference-backed controls for Standard/Developer mode, repository count, agents per project, agent context and adaptive layout. These are useful working slices, not a complete settings center or runtime integration.
 
-The desktop POC packaging and startup still require a fresh successful Windows/Linux run with the Breezy extension included. The Runner prototype proves a versioned JSONL process seam, bounded request framing and basic workspace-scoped operations; it does not prove OS-enforced isolation, robust filesystem race protection, permission approvals, durable operation records, or integration with Theia. The permission evaluator proves deterministic policy decisions only; it does not enforce them at the process boundary. Obscura's passing fixture proves the binary/MCP interface works on both OSes, not broad website compatibility or a Breezy integration. Agents cannot yet execute real development tasks through this stack.
+It does **not** yet have a usable end-to-end agent development workflow.
+
+The desktop POC packaging and startup still require a fresh successful Windows/Linux run with the updated Breezy preferences included. The Runner prototype proves a versioned JSONL process seam, bounded request framing and basic workspace-scoped operations; it does not prove OS-enforced isolation, robust filesystem race protection, permission approvals, durable operation records, or integration with Theia. The permission evaluator proves deterministic policy decisions only; it does not enforce them at the process boundary. Obscura's passing fixture proves the binary/MCP interface works on both OSes, not broad website compatibility or a Breezy integration. Agents cannot yet execute real development tasks through this stack.
 
 Do not report a numeric percentage until the acceptance criteria below are tested. A rough weighted estimate would currently be well below 50%; presenting the product as half complete would be misleading.
 
@@ -47,11 +49,12 @@ A user can:
 ## Suggested delivery order
 
 ### Foundation
-- Complete Theia POC acceptance: real workspace open/edit/save, external file change, custom Breezy extension.
+- Complete Theia POC acceptance: real workspace open/edit/save, external file change, custom Breezy extension and preference-backed Developer Mode.
 - Define versioned Core↔Runner protocol and operation state model.
 - Harden the independent Runner with OS IPC, authentication, OS-enforced isolation, workspace path validation and graceful shutdown.
 - Add process execution with structured argv, explicit executable allowlist, cancellation, bounded output and timeout.
 - Enforce the permission evaluator immediately before each protected operation and persist decisions/approvals.
+- Persist and migrate Developer Mode configuration profiles; add an import/export confirmation UI; snapshot config revisions into missions.
 
 ### Real product workflow
 - Connect Theia workspace and terminal presentation to Runner services.
