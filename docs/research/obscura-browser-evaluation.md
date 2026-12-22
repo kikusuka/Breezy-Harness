@@ -230,3 +230,10 @@ The server identified itself as `obscura-mcp` version `0.2.9`. The client reques
 CI evidence: [Obscura MCP smoke run #51024850692](https://github.com/kikusuka/Breezy-Harness/actions/runs/51024850692).
 
 **Scope of this result:** this proves the pinned binaries run on both target operating systems and that core MCP browser interactions and screenshot capture work on a deterministic fixture. It does not establish arbitrary-site compatibility, login reliability, storage persistence, multi-agent concurrency, security isolation or production readiness.
+
+
+### SSRF negative test result
+
+The follow-up CI run also passed on both Windows and Linux: a local HTTP fixture listened on loopback, the agent browser attempted navigation to that address, Obscura returned an MCP tool error, and the fixture received **zero requests**. This validates the default loopback block for this tested path. It is not a complete SSRF audit; redirects, DNS rebinding, IPv6, mapped addresses, proxy behavior and alternate transports still need dedicated tests.
+
+Evidence: [Obscura browser/security smoke run #51025132893](https://github.com/kikusuka/Breezy-Harness/actions/runs/51025132893).
