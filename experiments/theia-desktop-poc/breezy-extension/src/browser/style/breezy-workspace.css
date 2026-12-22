@@ -1,0 +1,69 @@
+.breezy-workspace-widget {
+    color: var(--theia-ui-font-color1);
+}
+
+.breezy-workspace-content {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    max-width: 420px;
+}
+
+.breezy-workspace-content h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.breezy-workspace-description {
+    margin: 0;
+    color: var(--theia-descriptionForeground);
+    line-height: 1.5;
+}
+
+.breezy-workspace-section-label {
+    margin-top: 12px;
+    color: var(--theia-descriptionForeground);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+}
+
+.breezy-workspace-value {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.breezy-workspace-root {
+    overflow-wrap: anywhere;
+    padding: 9px 11px;
+    border: 1px solid var(--theia-panel-border);
+    border-radius: 7px;
+    background: var(--theia-sideBar-background);
+}
+
+.breezy-workspace-open {
+    align-self: flex-start;
+    border: 1px solid var(--theia-button-border, transparent);
+    border-radius: 6px;
+    padding: 7px 12px;
+    color: var(--theia-button-foreground);
+    background: var(--theia-button-background);
+    cursor: pointer;
+}
+
+.breezy-workspace-open:hover {
+    background: var(--theia-button-hoverBackground);
+}
+
+.breezy-workspace-boundary {
+    margin-top: 12px;
+    padding: 10px 11px;
+    border-left: 3px solid var(--theia-descriptionForeground);
+    color: var(--theia-descriptionForeground);
+    font-size: 12px;
+    line-height: 1.45;
+}
