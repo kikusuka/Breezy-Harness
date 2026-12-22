@@ -167,3 +167,22 @@ A particularly important deployment detail: Obscura executes untrusted page Java
 Upstream also documents that a non-writable profile directory can cause cookie persistence to fail quietly in some container setups. Breezy must verify profile persistence with a real write/read health check; a zero exit code is not proof that session state was saved.
 
 The current upstream benchmark results remain pinned to an older commit than v0.2.9. Re-run the benchmark suite against the exact pinned release before using the headline performance or conformance figures for an adoption decision.
+
+
+## Browser semantics and practical gaps
+
+The documentation describes a persistent live browser session rather than stateless one-tool-per-URL calls. Pages continue running timers and network callbacks between MCP calls. Tabs retain their JavaScript globals, event listeners, frame state and pending promises while open. However, autonomous task progress belongs to the active tab; keeping a tab open does not guarantee its work continues while another tab is active. Breezy should test this carefully before mapping concurrent agents to tabs in one session.
+
+Storage is not equivalent to a full desktop browser profile:
+- Cookies and localStorage can persist to disk.
+- sessionStorage is tab-scoped and in-memory.
+- IndexedDB is in-memory and survives navigation within a context, but not process restart; the documented implementation is partial and does not provide full IndexedDB conformance.
+- Persistent cookie/profile files contain credentials and require strict OS-level protection.
+
+Visual/browser fidelity also has explicit limits:
+- MCP provides screenshots and raster PDF output, but not a video-frame stream; CDP screencasting is a separate integration.
+- PDF output is raster-backed, so text selection/searchability differs from Chromium's vector/text PDF output.
+- WebGL is an opt-in Linux x86-64 preview, not a general cross-platform browser capability.
+- Playwright/CDP compatibility does not imply full Chromium Web API or CSS compatibility.
+
+These constraints strengthen the proposed split: use Obscura for agent-first navigation, DOM interaction and extraction when the site passes our compatibility tests; retain a full Chromium backend for visual QA, media, WebGL, complex web apps and workflows requiring browser-grade storage semantics.
