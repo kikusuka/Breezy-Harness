@@ -1,6 +1,6 @@
 # Developer Mode and configuration architecture
 
-**Status:** Product and implementation contract; configuration core prototype added  
+**Status:** Configuration core and first Theia settings controls implemented; broader Developer Mode remains in progress  
 **Date:** 2026-12-22
 
 ## Product decision
@@ -35,7 +35,13 @@ Resolve configuration in this order, with later layers taking precedence:
 
 A project can override a user default without mutating the user's profile. Configuration is versioned and validated at load and write boundaries. Unknown keys and invalid values fail visibly; they are not silently accepted. Migrations must be explicit, deterministic and tested before a new schema version is shipped.
 
-The initial executable contract lives in `packages/config/src/config.js`. It implements defaults, layered merge, validation, and the settings-visibility profile. It is a pure configuration module; persistence and UI binding are not yet implemented.
+The executable contract in `packages/config/src/config.js` implements defaults, layered merge, strict validation and settings-visibility profiles. It is pure and currently has no standalone persistence adapter.
+
+The Theia extension registers native preferences for the initial settings:
+- `breezy.mode` at user scope.
+- Repository mode, agents per project, context sharing and adaptive layout at workspace scope.
+
+The Breezy workspace view exposes these controls and persists them through Theia's PreferenceService. Standard Mode hides the advanced topology controls; Developer Mode reveals them. This is the first settings slice, not the complete Developer Mode center.
 
 ## Live changes and restart boundaries
 
@@ -44,7 +50,7 @@ Every setting must declare one of:
 - **Next-operation:** applies when a new operation begins; in-flight operations keep their captured configuration revision.
 - **Restart-required:** takes effect only after the owning subsystem is restarted, with a clear user-facing explanation.
 
-Changing Standard/Developer Mode is live-safe and must not restart agents, discard project state, change model selection, or alter permissions. Configuration updates should carry a revision so operations can record the exact effective configuration they started with.
+Changing Standard/Developer Mode is live-safe and must not restart agents, discard project state, change model selection, or alter permissions. Newly created run snapshots now capture a non-negative `configRevision`; the durable configuration revision source and mission integration remain future work.
 
 ## Security and authority
 
@@ -54,6 +60,8 @@ Changing Standard/Developer Mode is live-safe and must not restart agents, disca
 - A setting that broadens execution authority must use the same permission and approval flow as the corresponding operation.
 - Agent-provided configuration changes are proposals; they cannot silently rewrite user/project policy.
 - Never store credentials or secret values in exported profiles, project journals, logs, or ordinary configuration files.
+
+A new Core operation executor evaluates the permission engine immediately before invoking its operation callback. It refuses default-deny and approval-required decisions. This gate is tested, but is not yet connected to the independent Runner process boundary; the Runner must independently validate trusted requests before any protected operation.
 
 ## Import and export
 
@@ -72,4 +80,4 @@ Profiles may be exported as versioned, non-secret configuration. Imports are val
 
 ## Not claimed yet
 
-The current module is a tested configuration foundation, not a complete settings UI or durable profile store. No Theia settings panel, persistence adapter, migration runner, profile import/export UI, permission integration, or live reload has been delivered by this change.
+This change delivers a pure config foundation, preference-backed controls for the first four workspace choices, a tested Core authorization helper and config revision capture on run creation. It does not deliver the full settings center, durable config profile migrations, import/export, complete live/restart metadata, persistent approval records, or Runner/Core IPC enforcement. Desktop packaging and launch with the updated Theia preference schema still require the current cross-platform workflow to pass.
