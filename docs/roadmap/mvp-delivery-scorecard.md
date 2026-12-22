@@ -24,7 +24,7 @@ This scorecard defines a first usable developer MVP, not every long-term Breezy 
 
 ## Current honest baseline
 
-The repository has meaningful architecture, UI design, a React prototype, a deterministic lifecycle foundation, a packaged Theia desktop feasibility build, a first native Theia workspace view, a separate-process Runner prototype with cross-platform protocol regression tests, an Obscura browser spike, and a pure permission-policy evaluator. The Developer Mode configuration foundation defines layered defaults/user/workspace/project settings, strict validation, user-controlled repository/agent topology and settings visibility. The Theia workspace view now exposes real preference-backed controls for Standard/Developer mode, repository count, agents per project, agent context and adaptive layout. These are useful working slices, not a complete settings center or runtime integration.
+The repository has meaningful architecture, UI design, a React prototype, a deterministic lifecycle foundation, a packaged Theia desktop feasibility build, a first native Theia workspace view, a separate-process Runner prototype with cross-platform protocol regression tests, an Obscura browser spike, and a pure permission-policy evaluator. The Developer Mode configuration foundation defines layered defaults/user/workspace/project settings, strict validation, user-controlled repository/agent topology and settings visibility. It also has schema-validated profile export and a bounded import-preview function that rejects unknown fields and requires confirmation before persistence. The Theia workspace view now exposes real preference-backed controls for Standard/Developer mode, repository count, agents per project, agent context and adaptive layout. These are useful working slices, not a complete settings center or runtime integration.
 
 It does **not** yet have a usable end-to-end agent development workflow.
 
@@ -54,7 +54,7 @@ A user can:
 - Harden the independent Runner with OS IPC, authentication, OS-enforced isolation, workspace path validation and graceful shutdown.
 - Add process execution with structured argv, explicit executable allowlist, cancellation, bounded output and timeout.
 - Enforce the permission evaluator immediately before each protected operation and persist decisions/approvals.
-- Persist and migrate Developer Mode configuration profiles; snapshot config revisions into missions.
+- Persist and migrate Developer Mode configuration profiles; add an import/export confirmation UI; snapshot config revisions into missions.
 
 ### Real product workflow
 - Connect Theia workspace and terminal presentation to Runner services.
