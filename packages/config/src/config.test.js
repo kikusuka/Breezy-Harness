@@ -41,8 +41,8 @@ describe("Breezy configuration", () => {
   });
 
   it("does not allow prototype-pollution keys", () => {
-    expect(() => mergeConfigLayers({ ["__proto__"]: { polluted: true } }))
-      .toThrow("Unsafe configuration key");
+    const malicious = JSON.parse('{"__proto__":{"polluted":true}}');
+    expect(() => mergeConfigLayers(malicious)).toThrow("Unsafe configuration key");
   });
 
   it("keeps settings mode separate from permission authority", () => {
