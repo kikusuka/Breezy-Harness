@@ -13,9 +13,9 @@ This scorecard defines a first usable developer MVP, not every long-term Breezy 
 
 | Workstream | Weight | Current evidence | Status |
 |---|---:|---|---|
-| Desktop shell and packaging | 10% | Theia Electron POC packages on Windows/Linux; CI launch smoke tests pass. No production Breezy extension yet. | Partial |
-| Real project/workspace | 15% | Design and POC plan exist; packaged POC has not demonstrated actual folder open/edit/save/external-change tests. | Not complete |
-| Runner and safe execution | 20% | An isolated JSONL Runner prototype supports scoped list/read/write and two exact diagnostic commands. Automated tests are pending CI; no Theia integration or OS sandbox. | Prototype |
+| Desktop shell and packaging | 10% | Theia Electron POC packaging is implemented. Windows package launch passed in a previous run; the earlier Linux smoke test failed. The current explicit-executable smoke-test path is being revalidated with the first Breezy extension. | Partial |
+| Real project/workspace | 15% | A native Theia view now reads actual workspace roots and listens for workspace changes; its Open Project Folder action delegates to Theia. File edit/save and external-change acceptance tests remain outstanding. | Not complete |
+| Runner and safe execution | 20% | An isolated JSONL Runner prototype supports scoped list/read/write and two exact diagnostic commands. Cross-platform CI now tests protocol behavior, separate-process startup, path traversal, symlink escape, oversized input and duplicate in-flight IDs. No Theia integration or OS sandbox. | Prototype |
 | Harness Core and durable lifecycle | 15% | Deterministic run lifecycle state machine and unit tests exist; durable SQLite event store/recovery not implemented. | Partial |
 | Agent/model runtime | 15% | Architecture direction exists; no connected model/provider/agent execution in desktop POC. | Not complete |
 | Human-agent collaboration UX | 10% | React interaction prototype and design foundation exist; not connected to real operation state. | Partial |
@@ -24,9 +24,9 @@ This scorecard defines a first usable developer MVP, not every long-term Breezy 
 
 ## Current honest baseline
 
-The repository has meaningful architecture, UI design, a React prototype, a deterministic lifecycle foundation, a packaged Theia desktop feasibility build, a first separate-process Runner prototype, and a pure permission-policy evaluator. It does **not** yet have a usable end-to-end agent development workflow.
+The repository has meaningful architecture, UI design, a React prototype, a deterministic lifecycle foundation, a packaged Theia desktop feasibility build, a first native Theia workspace view, a separate-process Runner prototype with cross-platform protocol regression tests, an Obscura browser spike, and a pure permission-policy evaluator. It does **not** yet have a usable end-to-end agent development workflow.
 
-The desktop POC passing CI proves packaging and startup only. The Runner prototype proves a versioned JSONL process seam and basic workspace-scoped operations; it does not prove OS-enforced isolation, robust filesystem race protection, permission approvals, durable operation records, or integration with Theia. The permission evaluator proves deterministic policy decisions only; it does not enforce them at the process boundary. Obscura's passing fixture proves the binary/MCP interface works on both OSes, not broad website compatibility or a Breezy integration. Agents cannot yet execute real development tasks through this stack.
+The desktop POC packaging and startup still require a fresh successful Windows/Linux run with the Breezy extension included. The Runner prototype proves a versioned JSONL process seam, bounded request framing and basic workspace-scoped operations; it does not prove OS-enforced isolation, robust filesystem race protection, permission approvals, durable operation records, or integration with Theia. The permission evaluator proves deterministic policy decisions only; it does not enforce them at the process boundary. Obscura's passing fixture proves the binary/MCP interface works on both OSes, not broad website compatibility or a Breezy integration. Agents cannot yet execute real development tasks through this stack.
 
 Do not report a numeric percentage until the acceptance criteria below are tested. A rough weighted estimate would currently be well below 50%; presenting the product as half complete would be misleading.
 
@@ -77,4 +77,4 @@ A workstream is complete only when:
 
 ## Today's engineering target
 
-Today's realistic target is to finish the packaging handoff, establish the Obscura evidence review, and deliver one meaningful end-to-end runtime slice rather than attempting to declare half the entire product complete. The highest-leverage slice is Runner + real workspace I/O + a verifiable operation lifecycle.
+The current delivery step is to validate the first native Theia workspace extension in the packaged Windows/Linux app, then connect the Runner through a trusted backend boundary. Do not count the workspace view or passing Runner protocol tests as an end-to-end agent workflow.
