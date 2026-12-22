@@ -104,7 +104,7 @@ describe("isolated Runner prototype", () => {
     });
 
     child.stdin.write("x".repeat(1024 * 1024 + 1));
-    child.stdin.write("\\n");
+    child.stdin.write("\n");
     const response = await responsePromise;
     expect(response).toMatchObject({ id: null, ok: false, error: { code: "REQUEST_TOO_LARGE" } });
     child.stdin.end();
@@ -130,7 +130,7 @@ describe("isolated Runner prototype", () => {
     });
 
     const request = JSON.stringify({ version: 1, id: "duplicate-1", method: "status" });
-    child.stdin.write(request + "\\n" + request + "\\n");
+    child.stdin.write(request + "\n" + request + "\n");
     const responses = await responsesPromise;
     expect(responses.filter((item) => item.ok).length).toBe(1);
     expect(responses.find((item) => item.error)?.error.code).toBe("DUPLICATE_REQUEST_ID");
