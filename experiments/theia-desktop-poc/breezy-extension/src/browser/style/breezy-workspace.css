@@ -59,6 +59,45 @@
     background: var(--theia-button-hoverBackground);
 }
 
+.breezy-workspace-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.breezy-workspace-setting-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--theia-descriptionForeground);
+    font-size: 12px;
+}
+
+.breezy-workspace-select {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 30px;
+    padding: 4px 7px;
+    border: 1px solid var(--theia-dropdown-border);
+    border-radius: 5px;
+    color: var(--theia-dropdown-foreground);
+    background: var(--theia-dropdown-background);
+}
+
+.breezy-workspace-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+}
+
+.breezy-workspace-settings-note {
+    margin: 0;
+    color: var(--theia-descriptionForeground);
+    font-size: 11px;
+    line-height: 1.45;
+}
+
 .breezy-workspace-boundary {
     margin-top: 12px;
     padding: 10px 11px;
