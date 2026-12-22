@@ -242,7 +242,7 @@ async function start() {
       const response = await runner.handle(request);
       respond(response);
     }).catch((error) => {
-      process.stderr.write(\`Runner request queue failed: \${error.message}\n\`);
+      process.stderr.write(`Runner request queue failed: ${error.message}\n`);
     }).finally(() => {
       pending -= 1;
       if (id !== null) pendingIds.delete(id);
