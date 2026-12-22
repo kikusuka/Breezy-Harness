@@ -76,7 +76,7 @@ export async function createEventJournal(workspaceRoot, options = {}) {
   const directory = path.join(path.resolve(workspaceRoot), ".breezy", "runtime");
   await mkdir(directory, { recursive: true });
   const filePath = path.join(directory, "events.jsonl");
-  const handle = await open(filePath, "a+");
+  let handle = await open(filePath, "a+");
 
   let closed = false;
   let closePromise;
@@ -89,8 +89,18 @@ export async function createEventJournal(workspaceRoot, options = {}) {
     const contents = await handle.readFile({ encoding: "utf8" });
     const decoded = decodeLines(contents);
     if (decoded.truncatedTail) {
-      await handle.truncate(decoded.validBytes);
-      await handle.sync();
+      // Windows does not permit ftruncate on a handle opened with append mode.
+      // Reopen without O_APPEND for the recovery-only truncation, then restore
+      // the append handle used for normal journal writes.
+      await handle.close();
+      const recoveryHandle = await open(filePath, "r+");
+      try {
+        await recoveryHandle.truncate(decoded.validBytes);
+        await recoveryHandle.sync();
+      } finally {
+        await recoveryHandle.close();
+      }
+      handle = await open(filePath, "a+");
     }
     for (const [index, line] of decoded.lines.entries()) {
       let record;
