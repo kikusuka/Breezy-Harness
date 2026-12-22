@@ -15,7 +15,7 @@ This scorecard defines a first usable developer MVP, not every long-term Breezy 
 |---|---:|---|---|
 | Desktop shell and packaging | 10% | Theia Electron POC packages on Windows/Linux; CI launch smoke tests pass. No production Breezy extension yet. | Partial |
 | Real project/workspace | 15% | Design and POC plan exist; packaged POC has not demonstrated actual folder open/edit/save/external-change tests. | Not complete |
-| Runner and safe execution | 20% | Architecture and protocol plan exist; no independent production Runner is implemented. | Not complete |
+| Runner and safe execution | 20% | An isolated JSONL Runner prototype now supports scoped list/read/write and two exact diagnostic commands, with automated tests pending CI. It is not production-safe and is not integrated with Theia. | Prototype |
 | Harness Core and durable lifecycle | 15% | Deterministic run lifecycle state machine and unit tests exist; durable SQLite event store/recovery not implemented. | Partial |
 | Agent/model runtime | 15% | Architecture direction exists; no connected model/provider/agent execution in desktop POC. | Not complete |
 | Human-agent collaboration UX | 10% | React interaction prototype and design foundation exist; not connected to real operation state. | Partial |
@@ -24,9 +24,9 @@ This scorecard defines a first usable developer MVP, not every long-term Breezy 
 
 ## Current honest baseline
 
-The repository has meaningful architecture, UI design, a React prototype, a deterministic lifecycle foundation, and a packaged Theia desktop feasibility build. It does **not** yet have a usable end-to-end agent development workflow.
+The repository has meaningful architecture, UI design, a React prototype, a deterministic lifecycle foundation, a packaged Theia desktop feasibility build, and a first separate-process Runner prototype. It does **not** yet have a usable end-to-end agent development workflow.
 
-The desktop POC passing CI proves packaging and startup only. It does not prove the editor is connected to the user's filesystem, terminal commands are controlled by Runner, agents can execute work, permissions are enforced, or work survives app restarts.
+The desktop POC passing CI proves packaging and startup only. The Runner prototype proves a versioned JSONL process seam and basic workspace-scoped operations; it does not prove OS-enforced isolation, robust filesystem race protection, permission approvals, durable operation records, or integration with Theia. Agents cannot yet execute real development tasks through this stack.
 
 Do not report a numeric percentage until the acceptance criteria below are tested. A rough weighted estimate would currently be well below 50%; presenting the product as half complete would be misleading.
 
@@ -49,7 +49,7 @@ A user can:
 ### Foundation
 - Complete Theia POC acceptance: real workspace open/edit/save, external file change, custom Breezy extension.
 - Define versioned Core↔Runner protocol and operation state model.
-- Implement independent Runner process with loopback/OS IPC, authentication, workspace path validation and graceful shutdown.
+- Harden the independent Runner with OS IPC, authentication, OS-enforced isolation, workspace path validation and graceful shutdown.
 - Add process execution with structured argv, explicit executable allowlist, cancellation, bounded output and timeout.
 
 ### Real product workflow
