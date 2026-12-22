@@ -79,6 +79,7 @@ export async function createEventJournal(workspaceRoot, options = {}) {
   const handle = await open(filePath, "a+");
 
   let closed = false;
+  let closePromise;
   let queue = Promise.resolve();
   let sequence = 0;
   let previousHash = GENESIS_HASH;
@@ -107,14 +108,14 @@ export async function createEventJournal(workspaceRoot, options = {}) {
     throw error;
   }
 
-  function append(type, payload, at = new Date().toISOString()) {
+  async function append(type, payload, at = new Date().toISOString()) {
     validateEventType(type);
     if (typeof at !== "string" || Number.isNaN(Date.parse(at))) {
-      return Promise.reject(new Error("Event timestamp must be a valid date string."));
+      throw new Error("Event timestamp must be a valid date string.");
     }
     const safePayload = validatePayload(payload);
     const operation = queue.then(async () => {
-      if (closed) throw new Error("Event journal is closed.");
+      if (closed || closePromise) throw new Error("Event journal is closed.");
       const unsigned = {
         sequence: sequence + 1,
         at,
@@ -138,12 +139,15 @@ export async function createEventJournal(workspaceRoot, options = {}) {
     return operation;
   }
 
-  async function close() {
-    if (closed) return;
-    await queue;
-    closed = true;
-    await handle.sync();
-    await handle.close();
+  function close() {
+    if (closePromise) return closePromise;
+    closePromise = (async () => {
+      await queue;
+      closed = true;
+      await handle.sync();
+      await handle.close();
+    })();
+    return closePromise;
   }
 
   return Object.freeze({
