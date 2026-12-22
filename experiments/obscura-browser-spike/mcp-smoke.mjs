@@ -80,7 +80,7 @@ try {
   const listing = await rpc("tools/list");
   const tools = listing.result?.tools ?? [];
   const names = new Set(tools.map((tool) => tool.name));
-  for (const required of ["browser_navigate", "browser_snapshot", "browser_click", "browser_fill"]) {
+  for (const required of ["browser_navigate", "browser_snapshot", "browser_click", "browser_fill", "browser_screenshot"]) {
     if (!names.has(required)) throw new Error("Missing expected Obscura MCP tool: " + required);
   }
 
@@ -122,13 +122,26 @@ try {
     throw new Error("Snapshot did not contain expected page content: " + snapshotText);
   }
 
+  const screenshot = await rpc("tools/call", {
+    name: "browser_screenshot",
+    arguments: {},
+  });
+  if (screenshot.result?.isError) {
+    throw new Error("browser_screenshot failed: " + textContent(screenshot.result));
+  }
+  const image = (screenshot.result?.content ?? []).find((item) => item.type === "image" && item.mimeType === "image/png");
+  if (!image?.data || !Buffer.from(image.data, "base64").subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    throw new Error("browser_screenshot did not return a valid PNG image.");
+  }
+
   process.stdout.write(JSON.stringify({
     status: "passed",
     server: initialized.result.serverInfo,
     protocolVersion: initialized.result.protocolVersion,
     toolCount: tools.length,
-    requiredTools: ["browser_navigate", "browser_snapshot", "browser_click", "browser_fill"],
+    requiredTools: ["browser_navigate", "browser_snapshot", "browser_click", "browser_fill", "browser_screenshot"],
     fillAndClickVerified: true,
+    screenshotVerified: true,
     snapshotContainsExpectedContent: true,
   }, null, 2) + "\n");
 } catch (error) {
