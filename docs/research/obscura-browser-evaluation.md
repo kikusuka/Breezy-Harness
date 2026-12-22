@@ -193,3 +193,10 @@ These constraints strengthen the proposed split: use Obscura for agent-first nav
 The current CDP server source makes the concurrency cost explicit: each live CDP connection owns an OS thread, a current-thread Tokio runtime and its own V8 isolate. The documented default cap is 128 live connections per worker. Each connection reserves a 512 MiB native stack address range, committed on demand rather than fully resident. The server also bounds pending WebSocket handoffs and deferred messages to avoid unbounded queue growth.
 
 Implication for Breezy: do not equate "one agent = one tab" with unlimited parallelism. A single CDP connection can own multiple tabs, but JavaScript work within that connection is serialized; separate CDP connections can run concurrently, but each adds a thread and isolate. Benchmark the trade-off with realistic concurrent agents and measure resident memory, virtual address reservations, CPU contention and tail latency. The initial spike should start with a small number of browser sessions and explicit per-project/session limits, not Obscura's maximum connection count.
+
+
+### SSRF implementation detail from source inspection
+
+The shared `obscura-ssrf` crate's current `is_forbidden_ip` implementation is more thorough than a simple RFC1918 check. It covers loopback, private, link-local, broadcast, documentation, unspecified, multicast, 0/8, CGNAT (100.64/10), benchmarking (198.18/15), 6to4 relay anycast (192.88.99/24), most of 192.0.0.0/24, reserved 240/4, IPv4-mapped/compatible IPv6, NAT64 translation, 6to4, Teredo, discard-only and local-use NAT64 ranges. The source describes the same deny-set as shared by literal-host validation and DNS-resolution checks across the regular and stealth network transports.
+
+The CLI's `--allow-private-network` flag is a per-client opt-in, while `OBSCURA_ALLOW_PRIVATE_NETWORK` is process-wide and remains supported for compatibility. Breezy should never set the process-wide opt-in for its normal agent browser. If local preview access is needed, grant it only to a dedicated session with an explicit destination policy, then test redirects and DNS rebinding end to end.
