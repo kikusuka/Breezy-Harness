@@ -8,6 +8,7 @@ import { BreezyMissionsWidget } from './breezy-missions-widget.js';
 import { BreezyMissionsContribution } from './breezy-missions-contribution.js';
 import { breezyPreferenceSchema } from './breezy-preferences.js';
 import './style/breezy-workspace.css';
+import './style/breezy-missions.css';
 
 export default new ContainerModule(bind => {
     bind(PreferenceContribution).toConstantValue({ schema: breezyPreferenceSchema });
