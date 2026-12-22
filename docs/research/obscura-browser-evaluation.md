@@ -200,3 +200,14 @@ Implication for Breezy: do not equate "one agent = one tab" with unlimited paral
 The shared `obscura-ssrf` crate's current `is_forbidden_ip` implementation is more thorough than a simple RFC1918 check. It covers loopback, private, link-local, broadcast, documentation, unspecified, multicast, 0/8, CGNAT (100.64/10), benchmarking (198.18/15), 6to4 relay anycast (192.88.99/24), most of 192.0.0.0/24, reserved 240/4, IPv4-mapped/compatible IPv6, NAT64 translation, 6to4, Teredo, discard-only and local-use NAT64 ranges. The source describes the same deny-set as shared by literal-host validation and DNS-resolution checks across the regular and stealth network transports.
 
 The CLI's `--allow-private-network` flag is a per-client opt-in, while `OBSCURA_ALLOW_PRIVATE_NETWORK` is process-wide and remains supported for compatibility. Breezy should never set the process-wide opt-in for its normal agent browser. If local preview access is needed, grant it only to a dedicated session with an explicit destination policy, then test redirects and DNS rebinding end to end.
+
+
+## Packaging trade-off: render vs no-render
+
+The v0.2.9 release publishes both full and no-render x86-64 archives for Windows and Linux. The no-render archives are roughly 44 MB versus roughly 73 MB for the full archives. The MCP documentation says screenshot and PDF tools are available only in render-enabled builds; the no-render build still exposes navigation, snapshots and interaction.
+
+For Breezy, this suggests two deployment profiles worth measuring:
+- **Automation profile:** no-render Obscura for lower download size and agent navigation/DOM interaction, paired with Chromium only when visual verification is requested.
+- **Visual profile:** render-enabled Obscura when its CPU renderer's screenshot/PDF behavior passes our fidelity tests.
+
+Do not assume the full renderer is always worth its additional footprint, but do not remove visual evidence from the product just to save ~29 MB without testing the workflow impact.
