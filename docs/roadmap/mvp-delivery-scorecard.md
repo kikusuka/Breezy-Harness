@@ -20,13 +20,13 @@ This scorecard defines a first usable developer MVP, not every long-term Breezy 
 | Agent/model runtime | 15% | Architecture direction exists; no connected model/provider/agent execution in desktop POC. | Not complete |
 | Human-agent collaboration UX | 10% | React interaction prototype and design foundation exist; not connected to real operation state. | Partial |
 | Permissions, approvals and security | 10% | A pure deterministic permission evaluator now covers default-deny, scope matching, expiry, deny precedence and approval-required decisions. It is not yet enforced by Runner/Core or backed by durable approval records. | Prototype |
-| Browser and tool integrations | 5% | Obscura is under evaluation; no BrowserAdapter or production integration. | Not complete |
+| Browser and tool integrations | 5% | Official Obscura v0.2.9 binaries pass MCP navigation, fill, click, snapshot and PNG screenshot smoke tests on Windows/Linux. No Breezy BrowserAdapter or production integration yet. | Prototype |
 
 ## Current honest baseline
 
 The repository has meaningful architecture, UI design, a React prototype, a deterministic lifecycle foundation, a packaged Theia desktop feasibility build, a first separate-process Runner prototype, and a pure permission-policy evaluator. It does **not** yet have a usable end-to-end agent development workflow.
 
-The desktop POC passing CI proves packaging and startup only. The Runner prototype proves a versioned JSONL process seam and basic workspace-scoped operations; it does not prove OS-enforced isolation, robust filesystem race protection, permission approvals, durable operation records, or integration with Theia. The permission evaluator proves deterministic policy decisions only; it does not enforce them at the process boundary. Agents cannot yet execute real development tasks through this stack.
+The desktop POC passing CI proves packaging and startup only. The Runner prototype proves a versioned JSONL process seam and basic workspace-scoped operations; it does not prove OS-enforced isolation, robust filesystem race protection, permission approvals, durable operation records, or integration with Theia. The permission evaluator proves deterministic policy decisions only; it does not enforce them at the process boundary. Obscura's passing fixture proves the binary/MCP interface works on both OSes, not broad website compatibility or a Breezy integration. Agents cannot yet execute real development tasks through this stack.
 
 Do not report a numeric percentage until the acceptance criteria below are tested. A rough weighted estimate would currently be well below 50%; presenting the product as half complete would be misleading.
 
