@@ -4,7 +4,7 @@ This directory is an isolated experiment. It does not replace or modify the Reac
 
 ## Goal
 
-Prove that a minimal Theia Electron application can be packaged and launched on Windows and Linux in GitHub Actions before adding Breezy-specific runtime code. The local `breezy-extension/` package now contributes a small native Theia view; it is the first real Breezy-specific UI extension in this POC.
+Prove that a minimal Theia Electron application can be packaged and launched on Windows and Linux in GitHub Actions before adding Breezy-specific runtime code. The local `breezy-extension/` package contributes the first native Breezy workspace view.
 
 ## Build and package
 
@@ -27,10 +27,17 @@ The package script rebuilds Electron native modules, bundles the Theia applicati
 
 Artifacts are attached to the successful **Theia desktop POC** GitHub Actions run. They are experimental, unsigned builds and are not production releases.
 
+## Current Breezy workspace view
+
+- Reflects Theia's actual open workspace roots and invokes Theia's existing Open Folder command.
+- Registers native Theia preferences for Standard/Developer mode and workspace topology.
+- Provides controls for repository count, agents per project, agent context sharing and adaptive layout. Values are stored through Theia's preference service at user/workspace scope.
+- Developer Mode reveals the advanced topology controls. It does not grant execution permissions or bypass approvals.
+- Agent execution is not connected in this POC. The view is not yet a complete settings center.
+
 ## Scope boundaries
 
-- The Breezy view reflects Theia's actual open workspace and invokes Theia's existing Open Folder command.
-- No model execution, arbitrary terminal access, filesystem permissions, or production Runner in this spike.
+- No model execution, arbitrary terminal access, production Runner, or permission enforcement in this UI.
 - The Runner prototype is separate and is not connected to this UI.
 - No changes to the React workspace prototype.
 - A launch smoke test does not replace interactive testing on a real desktop.
@@ -39,5 +46,6 @@ Artifacts are attached to the successful **Theia desktop POC** GitHub Actions ru
 ## References
 
 - https://theia-ide.org/docs/composing_applications/
+- https://theia-ide.org/docs/preferences/
 - https://github.com/eclipse-theia/theia/tree/master/examples/electron
 - https://www.electron.build/
