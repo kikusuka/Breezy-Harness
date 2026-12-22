@@ -1,16 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createRunner } from "../runner.mjs";
 
 describe("isolated Runner prototype", () => {
+  let temp;
   let workspace;
   let outside;
   let runner;
 
   beforeEach(async () => {
-    const temp = await mkdtemp(path.join(os.tmpdir(), "breezy-runner-"));
+    temp = await mkdtemp(path.join(os.tmpdir(), "breezy-runner-"));
     workspace = path.join(temp, "workspace");
     outside = path.join(temp, "outside");
     await mkdir(workspace);
@@ -21,7 +24,7 @@ describe("isolated Runner prototype", () => {
   });
 
   afterEach(async () => {
-    await rm(path.dirname(workspace), { recursive: true, force: true });
+    await rm(temp, { recursive: true, force: true });
   });
 
   const call = (method, extra = {}, id = "test-1") =>
@@ -40,13 +43,12 @@ describe("isolated Runner prototype", () => {
     expect(read.result.content).toBe("hello");
   });
 
-  it("writes only inside the selected workspace", async () => {
-    const response = await call("write", { path: "new/nested.txt", content: "inside" });
-    expect(response.ok).toBe(false);
-    expect(response.error.code).toBe("OPERATION_FAILED");
-
-    const write = await call("write", { path: "hello.txt", content: "updated" });
+  it("writes a file inside the selected workspace", async () => {
+    const write = await call("write", { path: "new.txt", content: "created" });
     expect(write.ok).toBe(true);
+    expect(await readFile(path.join(workspace, "new.txt"), "utf8")).toBe("created");
+    const update = await call("write", { path: "hello.txt", content: "updated" });
+    expect(update.ok).toBe(true);
     expect(await readFile(path.join(workspace, "hello.txt"), "utf8")).toBe("updated");
   });
 
@@ -86,5 +88,25 @@ describe("isolated Runner prototype", () => {
   it("rejects unsupported protocol versions and methods", async () => {
     expect((await runner.handle({ version: 99, id: 1, method: "status" })).error.code).toBe("VERSION_MISMATCH");
     expect((await call("delete", {})).error.code).toBe("UNKNOWN_METHOD");
+  });
+
+  it("runs as a separate JSONL process", async () => {
+    const entry = path.resolve("experiments/runner-prototype/runner.mjs");
+    const child = spawn(process.execPath, [entry, "--workspace", workspace], { stdio: ["pipe", "pipe", "pipe"] });
+    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    const responsePromise = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Runner process did not respond")), 5000);
+      lines.once("line", (line) => {
+        clearTimeout(timer);
+        resolve(JSON.parse(line));
+      });
+      child.once("error", reject);
+    });
+    child.stdin.write(JSON.stringify({ version: 1, id: "process-1", method: "status" }) + "\n");
+    const response = await responsePromise;
+    expect(response).toEqual({ id: "process-1", ok: true, result: { protocolVersion: 1, state: "ready" } });
+    child.stdin.end();
+    lines.close();
+    child.kill();
   });
 });
