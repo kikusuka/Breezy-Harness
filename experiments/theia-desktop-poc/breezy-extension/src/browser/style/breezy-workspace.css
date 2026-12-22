@@ -84,6 +84,12 @@
     background: var(--theia-dropdown-background);
 }
 
+.breezy-workspace-select:disabled,
+.breezy-workspace-toggle input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .breezy-workspace-toggle {
     display: flex;
     align-items: center;
@@ -94,6 +100,13 @@
 .breezy-workspace-settings-note {
     margin: 0;
     color: var(--theia-descriptionForeground);
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.breezy-workspace-settings-error {
+    margin: 0;
+    color: var(--theia-errorForeground);
     font-size: 11px;
     line-height: 1.45;
 }
