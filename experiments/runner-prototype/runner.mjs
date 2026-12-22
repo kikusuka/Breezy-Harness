@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { constants } from "node:fs";
 import { lstat, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +9,7 @@ const MAX_LINE_BYTES = 1024 * 1024;
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_OUTPUT_BYTES = 64 * 1024;
 const COMMAND_TIMEOUT_MS = 10_000;
+const MAX_PENDING_REQUESTS = 64;
 
 class RunnerError extends Error {
   constructor(code, message) {
@@ -76,11 +76,10 @@ export async function createRunner(workspacePath) {
     const allowed = new Map([
       ["node", ["--version"]],
       ["git", ["--version"]],
-      ["npm", ["--version"]],
     ]);
     const expected = allowed.get(command);
     if (!expected || !Array.isArray(args) || args.length !== expected.length || args.some((arg, index) => arg !== expected[index])) {
-      throw new RunnerError("COMMAND_NOT_ALLOWED", "Only the exact diagnostic commands node --version, git --version and npm --version are allowed.");
+      throw new RunnerError("COMMAND_NOT_ALLOWED", "Only the exact diagnostic commands node --version and git --version are allowed.");
     }
 
     return await new Promise((resolve, reject) => {
@@ -207,9 +206,15 @@ async function start() {
   }
 
   const input = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
-  input.on("line", async (line) => {
+  let queue = Promise.resolve();
+  let pending = 0;
+  input.on("line", (line) => {
     if (Buffer.byteLength(line, "utf8") > MAX_LINE_BYTES) {
       process.stdout.write(JSON.stringify({ id: null, ok: false, error: { code: "REQUEST_TOO_LARGE", message: "Request exceeds 1 MiB." } }) + "\n");
+      return;
+    }
+    if (pending >= MAX_PENDING_REQUESTS) {
+      process.stdout.write(JSON.stringify({ id: null, ok: false, error: { code: "BUSY", message: "Runner request queue is full." } }) + "\n");
       return;
     }
     let request;
@@ -219,8 +224,15 @@ async function start() {
       process.stdout.write(JSON.stringify({ id: null, ok: false, error: { code: "INVALID_JSON", message: "Request must be valid JSON." } }) + "\n");
       return;
     }
-    const response = await runner.handle(request);
-    process.stdout.write(JSON.stringify(response) + "\n");
+    pending += 1;
+    queue = queue.then(async () => {
+      const response = await runner.handle(request);
+      process.stdout.write(JSON.stringify(response) + "\n");
+    }).catch((error) => {
+      process.stderr.write(`Runner request queue failed: ${error.message}\n`);
+    }).finally(() => {
+      pending -= 1;
+    });
   });
 }
 
