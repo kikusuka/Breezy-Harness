@@ -102,3 +102,52 @@ export function getSettingsProfile(mode) {
     ? Object.freeze({ profile: "developer", showAdvanced: true, showDiagnostics: true })
     : Object.freeze({ profile: "standard", showAdvanced: false, showDiagnostics: false });
 }
+
+function collectChanges(current, imported, prefix = "") {
+  const changes = [];
+  const keys = new Set([...Object.keys(current), ...Object.keys(imported)]);
+  for (const key of [...keys].sort()) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    const before = current[key];
+    const after = imported[key];
+    if (isRecord(before) && isRecord(after)) {
+      changes.push(...collectChanges(before, after, path));
+    } else if (!Object.is(before, after)) {
+      changes.push(Object.freeze({ path, from: before, to: after }));
+    }
+  }
+  return changes;
+}
+
+/** Export only validated, schema-known settings. Secret fields are not part of this schema. */
+export function exportConfigProfile(config) {
+  validateConfig(config);
+  return JSON.stringify(config, null, 2);
+}
+
+/**
+ * Parse and validate an imported profile without applying it. The caller must
+ * show the returned changes and obtain confirmation before persisting it.
+ */
+export function previewConfigImport(serialized, currentConfig, scope = "user") {
+  if (typeof serialized !== "string" || Buffer.byteLength(serialized, "utf8") > 64 * 1024) {
+    throw new TypeError("Configuration profile must be a string no larger than 64 KiB.");
+  }
+  if (!["user", "workspace", "project"].includes(scope)) {
+    throw new TypeError("Configuration import scope must be user, workspace or project.");
+  }
+  validateConfig(currentConfig);
+  let imported;
+  try {
+    imported = JSON.parse(serialized);
+  } catch {
+    throw new TypeError("Configuration profile must contain valid JSON.");
+  }
+  validateConfig(imported);
+  return Object.freeze({
+    scope,
+    requiresConfirmation: true,
+    config: Object.freeze({ ...imported, workspace: Object.freeze({ ...imported.workspace }) }),
+    changes: Object.freeze(collectChanges(currentConfig, imported)),
+  });
+}
