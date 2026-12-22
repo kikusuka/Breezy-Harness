@@ -24,10 +24,10 @@ Example:
 - `status`
 - `list` (workspace root or a relative directory)
 - `read` (UTF-8 text, maximum 1 MiB)
-- `write` (UTF-8 text, maximum 1 MiB; existing file only)
-- `run` (only exact `node --version`, `git --version`, or `npm --version` diagnostics)
+- `write` (UTF-8 text, maximum 1 MiB; creates or replaces a file in an existing directory)
+- `run` (only exact `node --version` or `git --version` diagnostics)
 
-No shell is invoked. Command arguments are structured and allowlisted. Command execution has a 10-second timeout and combined stdout/stderr is capped at 64 KiB. Request lines are capped at 1 MiB.
+No shell is invoked. Command arguments are structured and allowlisted. Command execution has a 10-second timeout and combined stdout/stderr is capped at 64 KiB. Request lines are capped at 1 MiB; the process serializes requests and bounds its pending queue.
 
 ## Important security boundary
 
