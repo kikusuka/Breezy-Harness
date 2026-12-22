@@ -1,0 +1,68 @@
+name: Obscura browser spike
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "experiments/obscura-browser-spike/**"
+      - ".github/workflows/obscura-browser-spike.yml"
+
+jobs:
+  mcp-browser-smoke:
+    name: Obscura MCP smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: obscura-x86_64-linux.tar.gz
+            url: https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-linux.tar.gz
+            sha256: 49e252e1d030f367fd1c8cbf62a456b70cbacf4be5e848cb96f39eaec3b5aad5
+          - os: windows-2022
+            asset: obscura-x86_64-windows.zip
+            url: https://github.com/h4ckf0r0day/obscura/releases/download/v0.2.9/obscura-x86_64-windows.zip
+            sha256: 3f0b770e5eee4aa2f3de8c0fff871cab47f5ec3c315312f7659b420acc9554e9
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Download and verify Obscura (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          curl --fail --location --silent --show-error "${{ matrix.url }}" --output "${{ matrix.asset }}"
+          echo "${{ matrix.sha256 }}  ${{ matrix.asset }}" | sha256sum --check
+          mkdir obscura-bin
+          tar -xzf "${{ matrix.asset }}" -C obscura-bin
+          BIN="$(find obscura-bin -type f -name obscura -perm -u+x | head -n 1)"
+          test -n "$BIN"
+          echo "OBSCURA_BIN=$PWD/$BIN" >> "$GITHUB_ENV"
+
+      - name: Download and verify Obscura (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "${{ matrix.url }}" -OutFile "${{ matrix.asset }}"
+          $actual = (Get-FileHash -Path "${{ matrix.asset }}" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne "${{ matrix.sha256 }}") { throw "Obscura SHA-256 mismatch: $actual" }
+          Expand-Archive -Path "${{ matrix.asset }}" -DestinationPath "obscura-bin"
+          $binary = Get-ChildItem -Path "obscura-bin" -Filter "obscura.exe" -Recurse | Select-Object -First 1
+          if (-not $binary) { throw "obscura.exe was not found in the release archive" }
+          "OBSCURA_BIN=$($binary.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Exercise Obscura MCP browser (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: node experiments/obscura-browser-spike/mcp-smoke.mjs "$env:OBSCURA_BIN"
+
+      - name: Exercise Obscura MCP browser (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: node experiments/obscura-browser-spike/mcp-smoke.mjs "$OBSCURA_BIN"
