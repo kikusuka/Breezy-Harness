@@ -80,6 +80,11 @@ describe("permission policy evaluation", () => {
     expect(() => evaluatePermission(request, [policy(), policy()])).toThrow("Duplicate permission policy ID");
   });
 
+  it("rejects unknown effects and capabilities from untrusted policy data", () => {
+    expect(() => evaluatePermission(request, [policy({ effect: "maybe" as PermissionPolicy["effect"] })])).toThrow("unknown effect");
+    expect(() => evaluatePermission(request, [policy({ capability: "shell.root" as PermissionPolicy["capability"] })])).toThrow("unknown capability");
+  });
+
   it("supports exact capability and resource wildcard matching", () => {
     const broad = policy({ capability: "*", resource: "src/*" });
     expect(evaluatePermission(request, [broad]).status).toBe("allowed");
