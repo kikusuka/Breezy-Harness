@@ -7,8 +7,10 @@ const MAX_MISSIONS = 500;
 const STORE_NAME = 'missions.json';
 
 function isMission(value) {
-    return value && typeof value.id === 'string' && typeof value.title === 'string'
-        && typeof value.createdAt === 'string' && ['open', 'done'].includes(value.status);
+    return value && typeof value.id === 'string' && value.id.length > 0
+        && typeof value.title === 'string' && value.title.trim().length > 0 && value.title.length <= 240
+        && typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
+        && ['open', 'done'].includes(value.status);
 }
 
 export class BreezyMissionsWidget extends Widget {
@@ -89,7 +91,8 @@ export class BreezyMissionsWidget extends Widget {
                 const raw = await this.fileService.read(uri);
                 if (raw.value.length > 1024 * 1024) throw new Error('Mission file exceeds the 1 MiB safety limit.');
                 const parsed = JSON.parse(raw.value);
-                if (!Array.isArray(parsed) || parsed.length > MAX_MISSIONS || !parsed.every(isMission)) {
+                if (!Array.isArray(parsed) || parsed.length > MAX_MISSIONS || !parsed.every(isMission)
+                    || new Set(parsed.map(item => item.id)).size !== parsed.length) {
                     throw new Error('Mission file has an invalid format.');
                 }
                 this.items = parsed;
@@ -101,28 +104,23 @@ export class BreezyMissionsWidget extends Widget {
         this.render();
     }
 
-    async persist() {
-        const uri = this.getStoreUri();
+    async persist(uri, snapshot) {
         if (!uri) throw new Error('Open exactly one project folder before saving missions.');
         const folder = uri.parent;
         if (!await this.fileService.exists(folder)) await this.fileService.createFolder(folder);
-        const serialized = JSON.stringify(this.items, null, 2) + '\n';
-        if (serialized.length > 1024 * 1024) throw new Error('Mission file exceeds the 1 MiB safety limit.');
+        const serialized = JSON.stringify(snapshot, null, 2) + '\n';
+        if (new TextEncoder().encode(serialized).byteLength > 1024 * 1024) {
+            throw new Error('Mission file exceeds the 1 MiB safety limit.');
+        }
         await this.fileService.write(uri, serialized);
     }
 
     async enqueuePersist() {
+        // Capture the destination at interaction time so a workspace switch
+        // cannot redirect a queued write into a different project.
+        const uri = this.getStoreUri();
         const snapshot = this.items.map(item => ({ ...item }));
-        this.writeQueue = this.writeQueue.catch(() => undefined).then(async () => {
-            const previous = this.items;
-            this.items = snapshot;
-            try {
-                await this.persist();
-            } catch (error) {
-                this.items = previous;
-                throw error;
-            }
-        });
+        this.writeQueue = this.writeQueue.catch(() => undefined).then(() => this.persist(uri, snapshot));
         return this.writeQueue;
     }
 
