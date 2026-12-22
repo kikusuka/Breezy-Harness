@@ -34,12 +34,49 @@
   "devDependencies": {
     "@electron/rebuild": "4.0.3",
     "@theia/cli": "1.78.0",
-    "electron": "45.4.1"
+    "electron": "45.4.1",
+    "electron-builder": "26.15.3"
   },
   "scripts": {
     "bundle": "yarn rebuild && theia build --mode development",
     "rebuild": "electron-rebuild --force",
     "start": "theia start",
-    "start:debug": "yarn start --log-level=debug --remote-debugging-port=9222"
+    "start:debug": "yarn start --log-level=debug --remote-debugging-port=9222",
+    "package": "yarn bundle && electron-builder --publish never",
+    "package:dir": "yarn bundle && electron-builder --dir --publish never"
+  },
+  "main": "lib/backend/electron-main.js",
+  "build": {
+    "appId": "dev.breezy.harness.poc",
+    "productName": "Breezy Harness POC",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "lib/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development",
+      "executableName": "breezy-harness-poc"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "executableName": "breezy-harness-poc"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "executableName": "breezy-harness-poc"
   }
 }

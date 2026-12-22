@@ -11,26 +11,25 @@ permissions:
   contents: read
 
 jobs:
-  scaffold-and-build:
-    name: Build Theia Electron (${{ matrix.os }})
+  package-and-smoke-test:
+    name: Package and launch Theia Electron (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         # Theia's native dependencies use node-gyp. Pin Windows to the
-        # VS 2022 image instead of windows-latest, which can move to a
-        # newer Visual Studio release before node-gyp supports it.
+        # VS 2022 image instead of windows-latest.
         os: [ubuntu-latest, windows-2022]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Install Linux native build prerequisites
+      - name: Install Linux native build and display prerequisites
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes clang pkg-config libx11-dev libxkbfile-dev
+          sudo apt-get install --yes clang pkg-config libx11-dev libxkbfile-dev xvfb
       - name: Install Yarn classic
         run: npm install --global yarn@1.22.22
       - name: Install Theia application dependencies
@@ -39,17 +38,57 @@ jobs:
       - name: Verify Electron application manifest
         working-directory: experiments/theia-desktop-poc/app
         run: |
-          node -e "const p=require('./package.json'); if(p.theia.target!=='electron') throw new Error('Theia target must be electron'); if(!p.dependencies['@theia/electron']) throw new Error('@theia/electron dependency is missing'); if(!p.scripts.bundle) throw new Error('bundle script is missing'); console.log({target:p.theia.target,theiaVersion:p.dependencies['@theia/core'],electron:p.devDependencies.electron,scripts:p.scripts})"
-      - name: Build Electron application (Linux)
+          node -e "const p=require('./package.json'); if(p.theia.target!=='electron') throw new Error('Theia target must be electron'); if(!p.dependencies['@theia/electron']) throw new Error('@theia/electron dependency is missing'); if(p.main!=='lib/backend/electron-main.js') throw new Error('Electron main entry is missing'); if(!p.devDependencies['electron-builder']) throw new Error('electron-builder is missing'); console.log({target:p.theia.target,main:p.main,theiaVersion:p.dependencies['@theia/core'],electron:p.devDependencies.electron,packager:p.devDependencies['electron-builder']})"
+      - name: Build and package Electron application (Linux)
         if: runner.os == 'Linux'
         working-directory: experiments/theia-desktop-poc/app
         env:
           CC: clang
           CXX: clang++
-        run: yarn bundle
-      - name: Build Electron application (Windows)
+        run: yarn package
+      - name: Build and package Electron application (Windows)
         if: runner.os == 'Windows'
         working-directory: experiments/theia-desktop-poc/app
         env:
           GYP_MSVS_VERSION: '2022'
-        run: yarn bundle
+        run: yarn package
+      - name: Smoke-test packaged Linux application
+        if: runner.os == 'Linux'
+        working-directory: experiments/theia-desktop-poc/app
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_bin="dist/linux-unpacked/breezy-harness-poc"
+          if [ ! -x "$app_bin" ]; then
+            echo "Expected packaged Electron executable not found: $app_bin"
+            find dist/linux-unpacked -maxdepth 1 -type f -printf "%f\\n"
+            exit 1
+          fi
+          set +e
+          timeout --signal=TERM 20s xvfb-run -a "$app_bin" --no-sandbox --disable-gpu
+          exit_code=$?
+          set -e
+          if [ "$exit_code" -ne 124 ] && [ "$exit_code" -ne 137 ]; then
+            echo "Packaged application exited before the smoke-test window (exit $exit_code)"
+            exit 1
+          fi
+      - name: Smoke-test packaged Windows application
+        if: runner.os == 'Windows'
+        working-directory: experiments/theia-desktop-poc/app
+        shell: pwsh
+        run: |
+          $app = Get-Item "dist/win-unpacked/breezy-harness-poc.exe" -ErrorAction SilentlyContinue
+          if (-not $app) { throw "Packaged application executable not found" }
+          $process = Start-Process -FilePath $app.FullName -ArgumentList @("--disable-gpu") -PassThru
+          Start-Sleep -Seconds 20
+          $process.Refresh()
+          if ($process.HasExited) { throw "Packaged application exited during startup (exit $($process.ExitCode))" }
+          Stop-Process -Id $process.Id -Force
+      - name: Upload downloadable desktop package
+        uses: actions/upload-artifact@v4
+        with:
+          name: breezy-harness-poc-${{ runner.os }}
+          path: |
+            experiments/theia-desktop-poc/app/dist/*
+          if-no-files-found: error
+          retention-days: 90

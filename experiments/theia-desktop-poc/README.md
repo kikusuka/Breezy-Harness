@@ -4,31 +4,38 @@ This directory is an isolated experiment. It does not replace or modify the Reac
 
 ## Goal
 
-Prove that a minimal Theia Electron application can install and build on Windows and Linux in GitHub Actions before adding Breezy-specific runtime code.
+Prove that a minimal Theia Electron application can be packaged and launched on Windows and Linux in GitHub Actions before adding Breezy-specific runtime code.
 
-## Application setup
+## Build and package
 
-The `app/package.json` is a deliberately small Theia application manifest based on the official Theia "Build your own IDE/Tool" guide and the official Electron example. It uses matching, pinned Theia package versions and declares the Electron version expected by that Theia release.
+From `app/`:
 
-We do not run the Yeoman generator in CI. The generator is valid for creating both applications and extensions, but its interactive prompts made the previous CI invocation unreliable: the workflow passed an unsupported option, did not provide a usable interactive terminal, and then incorrectly expected a root-level package.json. The generator's output was therefore never a valid application build input.
+```sh
+yarn install
+yarn package
+```
+
+The package script rebuilds Electron native modules, bundles the Theia application, and invokes electron-builder. Windows produces an NSIS installer; Linux produces an AppImage. The unpacked application directories are retained in `app/dist/` for CI smoke tests.
 
 ## CI checks
 
-- Install the pinned Theia dependencies with Yarn classic.
-- Verify the Electron target, Electron integration package, and build script.
-- Rebuild Electron native modules and bundle the application on Windows and Linux.
-- Use Clang for the Linux native rebuild, as recommended by Theia for Electron 44+.
+- Install dependencies and verify the Electron entry point and packager configuration.
+- Rebuild native modules and bundle the application on Windows and Linux.
+- Produce an OS-native desktop package on each runner.
+- Launch the unpacked packaged application for a short smoke-test window.
+- Upload the generated packages and unpacked app directories as workflow artifacts (14-day retention).
 
-A successful build does not prove the desktop app launches correctly. We still need a real launch/smoke test on a suitable PC.
+Artifacts are attached to the successful **Theia desktop POC** GitHub Actions run. They are experimental, unsigned builds and are not production releases.
 
 ## Scope boundaries
 
 - No model execution, arbitrary terminal access, filesystem permissions, or production Runner in this spike.
 - No changes to the React workspace prototype.
-- No merge or adoption decision is implied by a green CI build.
+- A launch smoke test does not replace interactive testing on a real desktop.
+- No merge or adoption decision is implied by a green CI run.
 
 ## References
 
 - https://theia-ide.org/docs/composing_applications/
 - https://github.com/eclipse-theia/theia/tree/master/examples/electron
-- https://github.com/eclipse-theia/generator-theia-extension
+- https://www.electron.build/
