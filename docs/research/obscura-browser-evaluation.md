@@ -211,3 +211,22 @@ For Breezy, this suggests two deployment profiles worth measuring:
 - **Visual profile:** render-enabled Obscura when its CPU renderer's screenshot/PDF behavior passes our fidelity tests.
 
 Do not assume the full renderer is always worth its additional footprint, but do not remove visual evidence from the product just to save ~29 MB without testing the workflow impact.
+
+
+## Executed smoke test (2026-12-22)
+
+Breezy's CI downloaded the official v0.2.9 x86-64 release archives, verified their SHA-256 digests against GitHub release metadata, and ran the MCP browser smoke harness on both `ubuntu-latest` and `windows-2022`.
+
+Both platforms passed:
+- MCP initialize and `tools/list`.
+- `--slim` advertises nine tools, including navigate, snapshot, fill, click and screenshot.
+- Navigate to a deterministic local `data:` page.
+- Fill an input and click a button that changes page content.
+- Read the changed content through `browser_snapshot`.
+- Capture a screenshot and verify the returned bytes have a valid PNG signature.
+
+The server identified itself as `obscura-mcp` version `0.2.9`. The client requested MCP protocol `2025-06-18`; Obscura selected `2024-11-05`. Breezy should respect the server-selected negotiated version and test compatibility with its own MCP client implementation.
+
+CI evidence: [Obscura MCP smoke run #51024850692](https://github.com/kikusuka/Breezy-Harness/actions/runs/51024850692).
+
+**Scope of this result:** this proves the pinned binaries run on both target operating systems and that core MCP browser interactions and screenshot capture work on a deterministic fixture. It does not establish arbitrary-site compatibility, login reliability, storage persistence, multi-agent concurrency, security isolation or production readiness.
