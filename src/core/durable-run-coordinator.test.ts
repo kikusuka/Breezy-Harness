@@ -3,7 +3,6 @@ import {
   createDurableRunCoordinator,
   type RunEventJournal,
 } from "./durable-run-coordinator";
-import type { RunStatus, TransitionOptions } from "./run-lifecycle";
 
 function memoryJournal(initial: Array<{ sequence: number; type: string; payload: unknown }> = []) {
   const records = [...initial];
@@ -56,7 +55,7 @@ describe("durable run coordinator", () => {
     await coordinator.transition("run-3", "planned", { at: "2026-12-23T00:00:01.000Z" });
     const results = await Promise.allSettled([
       coordinator.transition("run-3", "running", { at: "2026-12-23T00:00:02.000Z" }),
-      coordinator.transition("run-3", "cancelled", { at: "2026-12-23T00:00:03.000Z" }),
+      coordinator.transition("run-3", "completed", { at: "2026-12-23T00:00:03.000Z" }),
     ]);
     expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     expect(coordinator.get("run-3")?.revision).toBe(2);
