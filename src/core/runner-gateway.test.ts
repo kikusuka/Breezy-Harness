@@ -47,7 +47,7 @@ describe("permission-enforced Runner gateway", () => {
   });
   it("rejects a Runner response with a mismatched request ID", async () => {
     const { gateway, transport } = setup({ policies: [allow] });
-    transport.request.mockResolvedValue({ id: "another-request", ok: true });
+    transport.request.mockResolvedValue({ id: "another-request", ok: true, result: { written: true } });
     await expect(gateway.execute(request)).rejects.toMatchObject({ code: "INVALID_RUNNER_RESPONSE" });
   });
   it("allows a non-mutating status health check without workspace permission", async () => {
