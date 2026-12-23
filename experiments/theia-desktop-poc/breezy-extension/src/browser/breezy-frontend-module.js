@@ -4,13 +4,22 @@ import { bindViewContribution } from '@theia/core/lib/browser/shell/view-contrib
 import { WidgetFactory } from '@theia/core/lib/browser/widget-manager';
 import { BreezyWorkspaceWidget } from './breezy-workspace-widget.js';
 import { BreezyViewContribution } from './breezy-view-contribution.js';
+import { BreezyMissionsWidget } from './breezy-missions-widget.js';
+import { BreezyMissionsContribution } from './breezy-missions-contribution.js';
 import { breezyPreferenceSchema } from './breezy-preferences.js';
 import './style/breezy-workspace.css';
+import './style/breezy-missions.css';
 
 export default new ContainerModule(bind => {
     bind(PreferenceContribution).toConstantValue({ schema: breezyPreferenceSchema });
     bindViewContribution(bind, BreezyViewContribution);
+    bindViewContribution(bind, BreezyMissionsContribution);
     bind(BreezyWorkspaceWidget).toSelf();
+    bind(BreezyMissionsWidget).toSelf();
+    bind(WidgetFactory).toDynamicValue(ctx => ({
+        id: BreezyMissionsWidget.ID,
+        createWidget: () => ctx.container.get(BreezyMissionsWidget)
+    }));
     bind(WidgetFactory).toDynamicValue(ctx => ({
         id: BreezyWorkspaceWidget.ID,
         createWidget: () => ctx.container.get(BreezyWorkspaceWidget)
