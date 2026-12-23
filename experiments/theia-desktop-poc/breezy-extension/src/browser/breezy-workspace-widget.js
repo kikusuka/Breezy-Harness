@@ -44,6 +44,7 @@ export class BreezyWorkspaceWidget extends Widget {
 
         this.createAction(actions, 'Open file', 'workbench.action.files.openFile');
         this.createAction(actions, 'Missions', 'breezy.missions.toggle');
+        this.createAction(actions, 'Activity', 'breezy.activity.toggle');
         this.createAction(actions, 'Terminal', 'terminal:toggle');
         this.createAction(actions, 'Settings', 'preferences:open');
         actions.appendChild(this.actionStatus);
