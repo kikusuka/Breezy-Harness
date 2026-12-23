@@ -12,7 +12,8 @@
   },
   "theiaExtensions": [
     {
-      "frontend": "src/browser/breezy-frontend-module"
+      "frontend": "src/browser/breezy-frontend-module",
+      "backend": "src/node/breezy-backend-module"
     }
   ]
 }
