@@ -9,4 +9,6 @@ Supported controls:
 - fail or cancel;
 - complete only when execution/verification evidence is supplied.
 
-The coordinator deliberately does not pretend to execute an agent. A desktop backend must connect a real AgentAdapter and Runner, supply a durable journal implementation, restore snapshots from persisted records on startup, and pass evidence produced by those systems. A run must never be marked completed merely because the coordinator accepted a state transition.
+The coordinator deliberately does not pretend to execute an agent. It can replay a verified journal through `restore()`, rebuilding snapshots and redirect history while checking sequence and per-run revision continuity. Restore is explicit and only allowed on a fresh instance; the journal implementation must provide its verified `snapshot()` records.
+
+Replay restores recorded lifecycle state, not an in-flight model or Runner process. The desktop runtime must reconcile operation IDs and inspect Runner outcomes before resuming work. This coordinator does not yet provide that executor/reconciliation layer. A run must never be marked completed merely because the coordinator accepted a state transition; completion still requires evidence produced by the execution/verification layer.
