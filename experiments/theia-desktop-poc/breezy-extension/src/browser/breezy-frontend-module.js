@@ -1,4 +1,6 @@
 import { ContainerModule } from '@theia/core/shared/inversify';
+import { WebSocketConnectionProvider } from '@theia/core/lib/browser/messaging';
+import { BreezyRunnerPath, BreezyRunnerService } from '../common/breezy-runner-protocol.js';
 import { PreferenceContribution } from '@theia/core/lib/common/preferences';
 import { bindViewContribution } from '@theia/core/lib/browser/shell/view-contribution';
 import { WidgetFactory } from '@theia/core/lib/browser/widget-manager';
@@ -14,6 +16,7 @@ import './style/breezy-missions.css';
 import './style/breezy-activity.css';
 
 export default new ContainerModule(bind => {
+    bind(BreezyRunnerService).toDynamicValue(ctx => ctx.container.get(WebSocketConnectionProvider).createProxy(BreezyRunnerPath)).inSingletonScope();
     bind(PreferenceContribution).toConstantValue({ schema: breezyPreferenceSchema });
     bindViewContribution(bind, BreezyViewContribution);
     bindViewContribution(bind, BreezyMissionsContribution);
