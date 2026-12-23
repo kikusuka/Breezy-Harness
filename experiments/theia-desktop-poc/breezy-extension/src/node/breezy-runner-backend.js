@@ -1,7 +1,7 @@
 import { injectable, inject } from '@theia/core/shared/inversify';
-import { BackendApplicationContribution } from '@theia/core/lib/node';
 import { WorkspaceServer } from '@theia/workspace/lib/common/workspace-protocol';
 import { RunnerProcessHost } from './runner-process-host.js';
+import { fileURLToPath } from 'node:url';
 
 export class BreezyRunnerBackend {
     constructor(workspaceServer) {
@@ -27,7 +27,8 @@ export class BreezyRunnerBackend {
         if (!this.host || this.workspaceRoot !== root) {
             await this.host?.stop();
             this.workspaceRoot = root;
-            this.host = new RunnerProcessHost({ workspaceRoot: root, runnerEntry: new URL('./breezy-runner-process.mjs', import.meta.url).pathname });
+            const runnerEntry = fileURLToPath(new URL('../../src/node/breezy-runner-process.mjs', import.meta.url));
+            this.host = new RunnerProcessHost({ workspaceRoot: root, runnerEntry });
         }
         const id = String(++this.nextId);
         return this.host.request({ ...request, id, method });
