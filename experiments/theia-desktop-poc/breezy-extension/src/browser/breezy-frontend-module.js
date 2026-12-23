@@ -1,4 +1,9 @@
 import { ContainerModule } from '@theia/core/shared/inversify';
+import { FilterContribution } from '@theia/core';
+import { Agent } from '@theia/ai-core/lib/common';
+import { ChatAgent } from '@theia/ai-chat/lib/common';
+import { BreezyChatAgent } from './breezy-chat-agent.js';
+import { BreezyAiContributionFilter } from './breezy-ai-contribution-filter.js';
 import { PreferenceContribution } from '@theia/core/lib/common/preferences';
 import { bindViewContribution } from '@theia/core/lib/browser/shell/view-contribution';
 import { WidgetFactory } from '@theia/core/lib/browser/widget-manager';
@@ -20,6 +25,10 @@ import './style/breezy-home.css';
 import './style/breezy-agents.css';
 
 export default new ContainerModule(bind => {
+    bind(BreezyChatAgent).toSelf().inSingletonScope();
+    bind(Agent).toService(BreezyChatAgent);
+    bind(ChatAgent).toService(BreezyChatAgent);
+    bind(FilterContribution).to(BreezyAiContributionFilter).inSingletonScope();
     bind(PreferenceContribution).toConstantValue({ schema: breezyPreferenceSchema });
     bindViewContribution(bind, BreezyViewContribution);
     bindViewContribution(bind, BreezyMissionsContribution);
