@@ -51,6 +51,8 @@ function sameSnapshot(left: RunSnapshot, right: RunSnapshot): boolean {
 export function createDurableRunCoordinator(journal: RunEventJournal): DurableRunCoordinator {
   const runs = new Map<string, RunSnapshot>();
   let closed = false;
+  let closing = false;
+  let closePromise: Promise<void> | undefined;
   let queue: Promise<unknown> = Promise.resolve();
 
   for (const event of journal.snapshot()) {
@@ -83,10 +85,8 @@ export function createDurableRunCoordinator(journal: RunEventJournal): DurableRu
   }
 
   function enqueue<T>(operation: () => Promise<T>): Promise<T> {
-    const result = queue.then(async () => {
-      if (closed) throw new Error("Run coordinator is closed.");
-      return operation();
-    });
+    if (closed || closing) return Promise.reject(new Error("Run coordinator is closed."));
+    const result = queue.then(operation);
     queue = result.catch(() => undefined);
     return result;
   }
@@ -123,11 +123,15 @@ export function createDurableRunCoordinator(journal: RunEventJournal): DurableRu
       return Object.freeze([...runs.values()]);
     },
 
-    async close() {
-      if (closed) return;
-      await queue;
-      closed = true;
-      await journal.close();
+    close() {
+      if (closePromise) return closePromise;
+      closing = true;
+      closePromise = (async () => {
+        await queue;
+        closed = true;
+        await journal.close();
+      })();
+      return closePromise;
     },
   });
 }
