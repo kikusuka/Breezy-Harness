@@ -3,15 +3,17 @@ import { Widget } from '@theia/core/lib/browser';
 import { CommandRegistry } from '@theia/core/lib/common';
 import { PreferenceScope, PreferenceService } from '@theia/core/lib/common/preferences';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
+import { BreezyRunnerService } from '../common/breezy-runner-protocol.js';
 
 export class BreezyWorkspaceWidget extends Widget {
     static ID = 'breezy.workspace';
 
-    constructor(workspaceService, commandRegistry, preferenceService) {
+    constructor(workspaceService, commandRegistry, preferenceService, runnerService) {
         super();
         this.workspaceService = workspaceService;
         this.commandRegistry = commandRegistry;
         this.preferenceService = preferenceService;
+        this.runnerService = runnerService;
         this.id = BreezyWorkspaceWidget.ID;
         this.title.label = 'Breezy';
         this.title.caption = 'Breezy Harness workspace';
@@ -123,15 +125,17 @@ export class BreezyWorkspaceWidget extends Widget {
         this.settingsError.setAttribute('role', 'alert');
         this.settings.appendChild(this.settingsError);
 
-        const boundary = document.createElement('div');
-        boundary.className = 'breezy-workspace-boundary';
-        boundary.textContent = 'Agent execution is not connected in this POC yet.';
-        this.content.appendChild(boundary);
+        this.boundary = document.createElement('div');
+        this.boundary.className = 'breezy-workspace-boundary';
+        this.boundary.setAttribute('role', 'status');
+        this.boundary.textContent = 'Runner: checking connection…';
+        this.content.appendChild(this.boundary);
+        this.refreshRunnerStatus();
 
         this.node.appendChild(this.content);
         this.updateWorkspace();
         this.updateSettings();
-        this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => this.updateWorkspace());
+        this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => { this.updateWorkspace(); this.refreshRunnerStatus(); });
         this.preferenceListener = this.preferenceService.onPreferenceChanged(event => {
             if (event.preferenceName.startsWith('breezy.')) this.updateSettings();
         });
@@ -139,6 +143,17 @@ export class BreezyWorkspaceWidget extends Widget {
             this.workspaceListener.dispose();
             this.preferenceListener.dispose();
         });
+    }
+
+    async refreshRunnerStatus() {
+        this.boundary.textContent = 'Runner: checking connection…';
+        try {
+            const response = await this.runnerService.request({ id: 'workspace-health', method: 'status' });
+            if (!response.ok) throw new Error(response.error?.message || 'Runner unavailable.');
+            this.boundary.textContent = 'Runner connected · read-only workspace access';
+        } catch (error) {
+            this.boundary.textContent = error instanceof Error ? `Runner unavailable · ${error.message}` : 'Runner unavailable.';
+        }
     }
 
     createAction(parent, label, commandId) {
@@ -234,4 +249,5 @@ export class BreezyWorkspaceWidget extends Widget {
 inject(WorkspaceService)(BreezyWorkspaceWidget, undefined, 0);
 inject(CommandRegistry)(BreezyWorkspaceWidget, undefined, 1);
 inject(PreferenceService)(BreezyWorkspaceWidget, undefined, 2);
+inject(BreezyRunnerService)(BreezyWorkspaceWidget, undefined, 3);
 injectable()(BreezyWorkspaceWidget);
