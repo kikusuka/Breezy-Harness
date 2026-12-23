@@ -30,6 +30,24 @@ export class BreezyWorkspaceWidget extends Widget {
         description.textContent = 'Your workspace, with agents working under your direction.';
         this.content.appendChild(description);
 
+        const actionsLabel = document.createElement('div');
+        actionsLabel.className = 'breezy-workspace-section-label';
+        actionsLabel.textContent = 'QUICK ACCESS';
+        this.content.appendChild(actionsLabel);
+
+        const actions = document.createElement('div');
+        actions.className = 'breezy-workspace-actions';
+        this.content.appendChild(actions);
+        this.actionStatus = document.createElement('p');
+        this.actionStatus.className = 'breezy-workspace-action-status';
+        this.actionStatus.setAttribute('role', 'status');
+
+        this.createAction(actions, 'Open file', 'workbench.action.files.openFile');
+        this.createAction(actions, 'Missions', 'breezy.missions.toggle');
+        this.createAction(actions, 'Terminal', 'terminal:toggle');
+        this.createAction(actions, 'Settings', 'preferences:open');
+        actions.appendChild(this.actionStatus);
+
         const workspaceLabel = document.createElement('div');
         workspaceLabel.className = 'breezy-workspace-section-label';
         workspaceLabel.textContent = 'PROJECT WORKSPACE';
@@ -120,6 +138,25 @@ export class BreezyWorkspaceWidget extends Widget {
             this.workspaceListener.dispose();
             this.preferenceListener.dispose();
         });
+    }
+
+    createAction(parent, label, commandId) {
+        const button = document.createElement('button');
+        button.className = 'breezy-workspace-action';
+        button.type = 'button';
+        button.textContent = label;
+        button.addEventListener('click', async () => {
+            this.actionStatus.textContent = '';
+            button.disabled = true;
+            try {
+                await this.commandRegistry.executeCommand(commandId);
+            } catch (error) {
+                this.actionStatus.textContent = error instanceof Error ? error.message : `Could not open ${label.toLowerCase()}.`;
+            } finally {
+                button.disabled = false;
+            }
+        });
+        parent.appendChild(button);
     }
 
     async setPreference(key, value, scope) {
