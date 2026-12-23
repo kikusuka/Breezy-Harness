@@ -12,7 +12,10 @@ export interface AgentRunnerToolsOptions {
 export interface AgentRunnerTools {
   listFiles(path?: string): Promise<unknown>;
   readFile(path: string): Promise<unknown>;
+  writeFile(path: string, content: string): Promise<unknown>;
 }
+
+const MAX_FILE_BYTES = 1024 * 1024;
 
 function validateRelativePath(value: string, allowDot: boolean): string {
   if (typeof value !== "string" || !value.trim() || value.length > 1024) {
@@ -34,15 +37,16 @@ function validateRelativePath(value: string, allowDot: boolean): string {
 
 async function unwrap(response: RunnerResponse): Promise<unknown> {
   if (!response.ok) {
-    throw new Error(response.error?.message ?? "Runner rejected the read request.");
+    throw new Error(response.error?.message ?? "Runner rejected the file operation.");
   }
   return response.result;
 }
 
 /**
- * The deliberately narrow first agent tool surface. It cannot write files,
- * execute commands, access the network, or invoke arbitrary Runner methods.
- * Every operation is sent through Core's permission-enforced gateway.
+ * Agent file operations are deliberately narrow and always pass through
+ * Core's permission gateway. Writes are never implicitly trusted: the
+ * effective workspace.write policy must allow them or request explicit
+ * one-operation approval. No process, network, or arbitrary Runner API is exposed.
  */
 export function createAgentRunnerTools(options: AgentRunnerToolsOptions): AgentRunnerTools {
   return Object.freeze({
@@ -57,6 +61,17 @@ export function createAgentRunnerTools(options: AgentRunnerToolsOptions): AgentR
       const safePath = validateRelativePath(path, false);
       const request: RunnerRequest = {
         version: 1, id: options.createRequestId(), method: "read", path: safePath,
+      };
+      return unwrap(await options.gateway.execute(request));
+    },
+    async writeFile(path: string, content: string): Promise<unknown> {
+      const safePath = validateRelativePath(path, false);
+      if (typeof content !== "string") throw new Error("File content must be a string.");
+      if (new TextEncoder().encode(content).byteLength > MAX_FILE_BYTES) {
+        throw new Error("Agent file writes are limited to 1 MiB.");
+      }
+      const request: RunnerRequest = {
+        version: 1, id: options.createRequestId(), method: "write", path: safePath, content,
       };
       return unwrap(await options.gateway.execute(request));
     },
