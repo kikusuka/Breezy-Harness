@@ -4,7 +4,19 @@ import { RunCoordinator } from "./run-coordinator";
 function setup() {
   let id = 0;
   let tick = 0;
-  const journal = { append: vi.fn(async () => ({})) };
+  const events: Array<{ type: string; payload: unknown; at?: string }> = [];
+  const journal = {
+    append: vi.fn(async (type: string, payload: unknown, at?: string) => {
+      events.push({ type, payload, at });
+      return {};
+    }),
+    snapshot: () => events.map((event, index) => ({
+      sequence: index + 1,
+      at: event.at ?? "2026-12-23T00:00:00.000Z",
+      type: event.type,
+      payload: event.payload,
+    })),
+  };
   const coordinator = new RunCoordinator({
     journal,
     createId: () => `run-${++id}`,
@@ -30,16 +42,7 @@ describe("RunCoordinator", () => {
     const created = await coordinator.create(4);
     await coordinator.start(created.id);
     await coordinator.redirect(created.id, "Prioritize the failing test.");
-    const replay = {
-      append: journal.append,
-      snapshot: () => journal.append.mock.calls.map(([type, payload, at], index) => ({
-        sequence: index + 1,
-        at: typeof at === "string" ? at : "2026-12-23T00:00:00.000Z",
-        type,
-        payload,
-      })),
-    };
-    const restored = new RunCoordinator({ journal: replay, createId: () => "new-run" });
+    const restored = new RunCoordinator({ journal, createId: () => "new-run" });
     expect(restored.restore()).toMatchObject([{ id: created.id, status: "running", revision: 4, configRevision: 4 }]);
     expect(restored.getRedirects(created.id)).toEqual(coordinator.getRedirects(created.id));
     expect(() => restored.restore()).toThrow("empty instance");
