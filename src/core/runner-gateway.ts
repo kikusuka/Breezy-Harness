@@ -49,6 +49,11 @@ function assertResponse(response: RunnerResponse, id: string): void {
     throw new RunnerPermissionError("INVALID_RUNNER_RESPONSE", "Runner returned an invalid error response.");
   }
 }
+function appendAudit(options: RunnerGatewayOptions, type: string, payload: unknown): Promise<unknown> {
+  return options.journal.append(type, payload).catch(() => {
+    throw new RunnerPermissionError("AUDIT_UNAVAILABLE", "Permission audit could not be durably recorded; operation was not sent to Runner.");
+  });
+}
 export function createPermissionEnforcedRunnerGateway(options: RunnerGatewayOptions) {
   return Object.freeze({
     async execute(request: RunnerRequest): Promise<RunnerResponse> {
@@ -66,7 +71,7 @@ export function createPermissionEnforcedRunnerGateway(options: RunnerGatewayOpti
         const policies = await options.getPolicies();
         let decision = evaluatePermission(permissionRequest, policies, options.now?.() ?? new Date().toISOString());
         if (decision.status === "approval-required") {
-          await options.journal.append("permission.approval-requested", {
+          await appendAudit(options, "permission.approval-requested", {
             request: permissionRequest, reason: decision.reason, matchedPolicyIds: decision.matchedPolicyIds,
           });
           const approved = await options.requestApproval?.(permissionRequest, decision) ?? false;
@@ -74,14 +79,10 @@ export function createPermissionEnforcedRunnerGateway(options: RunnerGatewayOpti
             ? { status: "allowed", reason: "User approved this operation once.", matchedPolicyIds: decision.matchedPolicyIds }
             : { status: "denied", reason: "User declined or did not answer the approval request.", matchedPolicyIds: decision.matchedPolicyIds };
         }
-        try {
-          await options.journal.append("permission.decided", {
-            request: permissionRequest, status: decision.status, reason: decision.reason,
-            matchedPolicyIds: decision.matchedPolicyIds,
-          });
-        } catch {
-          throw new RunnerPermissionError("AUDIT_UNAVAILABLE", "Permission decision could not be durably recorded; operation was not sent to Runner.");
-        }
+        await appendAudit(options, "permission.decided", {
+          request: permissionRequest, status: decision.status, reason: decision.reason,
+          matchedPolicyIds: decision.matchedPolicyIds,
+        });
         if (decision.status !== "allowed") {
           throw new RunnerPermissionError("PERMISSION_DENIED", decision.reason);
         }
