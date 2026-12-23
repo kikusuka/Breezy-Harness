@@ -45,6 +45,12 @@ describe("permission-enforced Runner gateway", () => {
     await expect(gateway.execute(request)).rejects.toMatchObject({ code: "AUDIT_UNAVAILABLE" });
     expect(transport.request).not.toHaveBeenCalled();
   });
+  it("fails closed if the approval-requested audit record cannot be persisted", async () => {
+    const approvalPolicy: PermissionPolicy = { ...allow, id: "approval", effect: "require-approval" };
+    const { gateway, transport } = setup({ policies: [allow, approvalPolicy], approval: () => true, auditFails: true });
+    await expect(gateway.execute(request)).rejects.toMatchObject({ code: "AUDIT_UNAVAILABLE" });
+    expect(transport.request).not.toHaveBeenCalled();
+  });
   it("rejects a Runner response with a mismatched request ID", async () => {
     const { gateway, transport } = setup({ policies: [allow] });
     transport.request.mockResolvedValue({ id: "another-request", ok: true, result: { written: true } });
