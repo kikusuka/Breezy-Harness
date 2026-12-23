@@ -30,7 +30,14 @@
     "@theia/electron": "1.78.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "@breezy-harness/theia-extension": "file:../breezy-extension"
+    "@breezy-harness/theia-extension": "file:../breezy-extension",
+    "@theia/ai-chat": "1.78.0",
+    "@theia/ai-chat-ui": "1.78.0",
+    "@theia/ai-core": "1.78.0",
+    "@theia/ai-core-ui": "1.78.0",
+    "@theia/ai-ide": "1.78.0",
+    "@theia/ai-ollama": "1.78.0",
+    "@theia/ai-openai": "1.78.0"
   },
   "devDependencies": {
     "@electron/rebuild": "4.0.3",
