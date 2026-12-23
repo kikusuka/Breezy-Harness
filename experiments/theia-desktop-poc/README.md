@@ -31,9 +31,11 @@ Artifacts are attached to the successful **Theia desktop POC** GitHub Actions ru
 
 - Reflects Theia's actual open workspace roots and invokes Theia's existing Open Folder command.
 - Registers native Theia preferences for Standard/Developer mode and workspace topology.
+- Adds a Home dashboard with live workspace, mission and journal summaries.
+- Adds a dedicated Agents workspace with an honest disconnected-runtime state and task-brief drafting/copying.
 - Provides controls for repository count, agents per project, agent context sharing and adaptive layout. Values are stored through Theia's preference service at user/workspace scope.
 - Developer Mode reveals the advanced topology controls. It does not grant execution permissions or bypass approvals.
-- Agent execution is not connected in this POC. The view is not yet a complete settings center.
+- Agent execution is not connected in this POC. The Agents view is a UI shell: it does not create agents, send prompts, or start runs.
 
 ## Scope boundaries
 

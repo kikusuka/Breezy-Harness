@@ -42,6 +42,8 @@ export class BreezyWorkspaceWidget extends Widget {
         this.actionStatus.className = 'breezy-workspace-action-status';
         this.actionStatus.setAttribute('role', 'status');
 
+        this.createAction(actions, 'Home', 'breezy.home.toggle');
+        this.createAction(actions, 'Agents', 'breezy.agents.toggle');
         this.createAction(actions, 'Open file', 'workbench.action.files.openFile');
         this.createAction(actions, 'Missions', 'breezy.missions.toggle');
         this.createAction(actions, 'Activity', 'breezy.activity.toggle');
