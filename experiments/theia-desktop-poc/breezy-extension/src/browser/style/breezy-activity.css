@@ -1,0 +1,14 @@
+.breezy-activity-widget { color: var(--theia-ui-font-color1); background: var(--theia-editor-background); }
+.breezy-activity-content { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 860px; padding: 22px; }
+.breezy-activity-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.breezy-activity-heading h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.03em; }
+.breezy-activity-heading button { min-height: 32px; padding: 5px 12px; border: 1px solid var(--theia-panel-border); border-radius: 8px; color: var(--theia-ui-font-color1); background: var(--theia-sideBar-background); cursor: pointer; }
+.breezy-activity-intro { margin: 0; color: var(--theia-descriptionForeground); font-size: 13px; line-height: 1.6; }
+.breezy-activity-status { margin: 0; color: var(--theia-descriptionForeground); font-size: 12px; }
+.breezy-activity-list { display: flex; flex-direction: column; gap: 8px; }
+.breezy-activity-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--theia-panel-border); border-radius: 9px; background: var(--theia-sideBar-background); }
+.breezy-activity-item-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+.breezy-activity-item-top strong { font-size: 13px; font-weight: 650; }
+.breezy-activity-item-top span, .breezy-activity-time { color: var(--theia-descriptionForeground); font-size: 11px; font-variant-numeric: tabular-nums; }
+.breezy-activity-payload { max-height: 180px; overflow: auto; margin: 0; padding: 9px; border-radius: 6px; color: var(--theia-descriptionForeground); background: var(--theia-editor-background); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.breezy-activity-heading button:focus-visible { outline: 2px solid var(--theia-focusBorder); outline-offset: 2px; }
