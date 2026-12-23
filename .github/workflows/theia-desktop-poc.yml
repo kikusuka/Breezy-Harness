@@ -2,6 +2,9 @@ name: Theia desktop POC
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
   pull_request:
     paths:
       - 'experiments/theia-desktop-poc/**'
@@ -17,8 +20,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Theia's native dependencies use node-gyp. Pin Windows to the
-        # VS 2022 image instead of windows-latest.
         os: [ubuntu-latest, windows-2022]
     steps:
       - uses: actions/checkout@v4
@@ -87,6 +88,15 @@ jobs:
           $process.Refresh()
           if ($process.HasExited) { throw "Packaged application exited during startup (exit $($process.ExitCode))" }
           Stop-Process -Id $process.Id -Force
+      - name: Generate package checksums (Linux)
+        if: runner.os == 'Linux'
+        working-directory: experiments/theia-desktop-poc/app/dist
+        run: find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+      - name: Generate package checksums (Windows)
+        if: runner.os == 'Windows'
+        working-directory: experiments/theia-desktop-poc/app/dist
+        shell: pwsh
+        run: Get-ChildItem -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)" } | Set-Content -Encoding ascii SHA256SUMS.txt
       - name: Upload downloadable desktop package
         uses: actions/upload-artifact@v4
         with:
