@@ -20,3 +20,12 @@
 .breezy-workspace-settings-error { margin: 0; color: var(--theia-errorForeground); font-size: 11px; line-height: 1.45; }
 .breezy-workspace-boundary { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--breezy-line, var(--theia-panel-border)); border-left: 3px solid var(--breezy-blue, var(--theia-descriptionForeground)); border-radius: 8px; color: var(--breezy-muted, var(--theia-descriptionForeground)); background: var(--breezy-info-surface, var(--theia-editor-background)); font-size: 12px; line-height: 1.55; }
 @media (prefers-reduced-motion: reduce) { .breezy-workspace-open { transition: none; } }
+
+.breezy-workspace-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.breezy-workspace-action { min-height: 38px; padding: 8px 11px; border: 1px solid var(--breezy-line, var(--theia-panel-border)); border-radius: 8px; color: var(--breezy-ink, var(--theia-ui-font-color1)); background: var(--breezy-surface, var(--theia-editor-background)); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; transition: border-color 120ms ease, background-color 120ms ease; }
+.breezy-workspace-action:hover:not(:disabled) { border-color: var(--breezy-blue, var(--theia-focusBorder)); background: var(--breezy-info-surface, var(--theia-list-hoverBackground)); }
+.breezy-workspace-action:disabled { opacity: 0.6; cursor: wait; }
+.breezy-workspace-action:focus-visible { outline: 2px solid var(--breezy-focus, var(--theia-focusBorder)); outline-offset: 2px; }
+.breezy-workspace-action-status { grid-column: 1 / -1; margin: 0; color: var(--theia-errorForeground); font-size: 11px; line-height: 1.45; }
+@media (max-width: 420px) { .breezy-workspace-actions { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .breezy-workspace-action { transition: none; } }
