@@ -1,3 +1,4 @@
+export const BreezyRunnerService = Symbol('BreezyRunnerService');
 export const BreezyRunnerPath = '/services/breezy-runner';
 
 /** @typedef {{ id: string; method: 'status' | 'list' | 'read'; path?: string }} BreezyRunnerRequest */
