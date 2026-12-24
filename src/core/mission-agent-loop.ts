@@ -265,9 +265,10 @@ export class MissionAgentLoop {
           }
           active.toolCalls++;
           const toolMessage = { role: "tool" as const, toolCallId: id, content: output };
-          active.history.push(toolMessage);
-          await this.append("mission.message", { runId, message: toolMessage });
+          // The result event is the durable transcript record for tool output.
+          // Keeping it atomic avoids a second message append that could be lost on crash.
           await this.append("mission.tool-dispatch.result", { runId, callId: id, tool: name, output });
+          active.history.push(toolMessage);
         }
       }
       throw new Error(`Mission exceeded the ${this.maxTurns}-turn limit.`);
