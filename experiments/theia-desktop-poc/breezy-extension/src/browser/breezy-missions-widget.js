@@ -308,6 +308,7 @@ export class BreezyMissionsWidget extends Widget {
                 });
             }
             const runs = await this.runnerClient.listMissions(workspaceUri);
+            this.unresolvedDispatches = await this.runnerClient.listUnresolvedToolDispatches(workspaceUri).catch(() => this.unresolvedDispatches);
             const snapshot = runs.find(run => run.id === runId);
             if (!snapshot) return;
             this.runSnapshots.set(runId, snapshot);
@@ -407,7 +408,10 @@ export class BreezyMissionsWidget extends Widget {
             };
             if (state === 'running') action('Cancel', id => this.cancelMission(id));
             else if (state === 'verifying') action('Mark reviewed', id => this.verifyMission(id));
-            else if (['paused', 'waiting', 'replanning'].includes(state)) action('Resume', id => this.runMission(id));
+            else if (state === 'paused') {
+                const uncertain = this.unresolvedDispatches.some(dispatch => dispatch.runId === item.runId);
+                action(uncertain ? 'Recovery required' : 'Start new attempt', id => this.runMission(id), uncertain);
+            } else if (['waiting', 'replanning'].includes(state)) action('Resume', id => this.runMission(id));
             else if (state !== 'completed') action(state === 'failed' || state === 'cancelled' ? 'Run again' : 'Start', id => this.runMission(id));
             row.append(details, actions);
             this.list.appendChild(row);
