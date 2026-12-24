@@ -60,3 +60,9 @@ test('rejects invalid model calibration metadata', () => {
     assert.throws(() => parseMissions(JSON.stringify([{ ...valid, modelId: 12 }])), /invalid format/);
     assert.throws(() => parseMissions(JSON.stringify([{ ...valid, taskKind: 'guess' }])), /invalid format/);
 });
+
+test('round-trips bounded restart reconciliation notes', () => {
+    const linked = { ...valid, recoveryNotes: 'Previous write was confirmed applied; inspect before changing it.' };
+    assert.deepEqual(parseMissions(serializeMissions([linked])), [linked]);
+    assert.throws(() => serializeMissions([{ ...valid, recoveryNotes: 'x'.repeat(4001) }]), /invalid mission list/);
+});
