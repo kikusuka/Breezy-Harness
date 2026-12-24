@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { RunnerProcessHost } from "../../experiments/runner-prototype/runner-process-host.mjs";
 import { createEventJournal } from "../../packages/journal/src/event-journal.js";
+import { createDurableRunCoordinator } from "./durable-run-coordinator";
+import type { RunStatus, TransitionOptions } from "./run-lifecycle";
 import { createModelPerformanceTracker, type ModelOutcomeRecord } from "./model-performance-tracker";
 import { deriveModelAdaptation, type AdaptationInput, type ModelAdaptation } from "./model-adaptation";
 import { createPermissionEnforcedRunnerGateway, type RunnerRequest } from "./runner-gateway";
@@ -19,6 +21,11 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
   const auditRoot = path.join(os.homedir(), ".breezy-harness", "projects", projectId);
   const journal = await createEventJournal(auditRoot);
   const modelPerformance = createModelPerformanceTracker(journal);
+  const runCoordinator = createDurableRunCoordinator(journal);
+  // A process restart must not leave an old run falsely marked as actively running.
+  for (const run of runCoordinator.list()) {
+    if (run.status === "running") await runCoordinator.transition(run.id, "paused");
+  }
   const env: Record<string, string> = {};
   for (const key of ["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR"]) {
     const value = process.env[key];
@@ -68,11 +75,20 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
     listModelPerformance() {
       return modelPerformance.listModels();
     },
+    createMission(id: string, options?: { at?: string; configRevision?: number }) {
+      return runCoordinator.create(id, options);
+    },
+    transitionMission(id: string, nextStatus: RunStatus, options?: TransitionOptions) {
+      return runCoordinator.transition(id, nextStatus, options);
+    },
+    listMissions() {
+      return runCoordinator.list();
+    },
     async dispose() {
       try {
         await host.stop();
       } finally {
-        await journal.close();
+        await runCoordinator.close();
       }
     },
   });
