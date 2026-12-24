@@ -78,16 +78,18 @@ describe("MissionAgentLoop", () => {
     const order: string[] = [];
     const loop = new MissionAgentLoop({
       journal,
-      model: { next: async () => ({ kind: "tool_calls", calls: [
-        { id: "call-intent", name: "write_file", arguments: { path: "note.txt", content: "hello" } },
-      ] }) },
+      model: { next: vi.fn()
+        .mockResolvedValueOnce({ kind: "tool_calls", calls: [
+          { id: "call-intent", name: "write_file", arguments: { path: "note.txt", content: "hello" } },
+        ] })
+        .mockResolvedValueOnce({ kind: "final", summary: "The note was written." }) },
       tools: { execute: async () => { order.push("dispatch"); return "written"; } },
       verifier: { verify: async () => [{ id: "verified", kind: "test", summary: "The write was independently checked.", recordedAt: new Date(Date.now() - 100).toISOString() }] },
       createId: () => "run-intent",
-      maxTurns: 1,
+      maxTurns: 2,
     });
     const handle = await loop.start({ id: "mission-intent", title: "Write note", objective: "Write note.txt." });
-    await handle.completion;
+    expect((await handle.completion).status).toBe("completed");
     const events = journal.snapshot().map(event => event.type);
     expect(events.indexOf("mission.tool-dispatch-started")).toBeGreaterThan(-1);
     expect(events.indexOf("mission.tool-dispatch-started")).toBeLessThan(events.indexOf("mission.tool-result"));
