@@ -241,31 +241,12 @@ export class BreezyMissionsWidget extends Widget {
         }
         this.busyIds.add(itemId);
         this.render();
-        let runId = item.runId;
+        let runId = item.id + ':' + globalThis.crypto.randomUUID();
         try {
-            let snapshot = runId ? this.runSnapshots.get(runId) : undefined;
-            if (!snapshot || TERMINAL_STATES.has(snapshot.status)) {
-                runId = item.id + ':' + globalThis.crypto.randomUUID();
-                await this.saveMissionPatch(item.id, { runId, sessionId: undefined, requestId: undefined, status: 'open' }, workspaceUri);
-                snapshot = await this.runnerClient.createMission(runId, undefined, workspaceUri);
-                await this.setRunSnapshot(snapshot, workspaceUri);
-            }
-            if (snapshot.status === 'paused') this.pausedRunIds.delete(runId);
-            if (snapshot.status === 'created') {
-                snapshot = await this.runnerClient.transitionMission(runId, 'planned', undefined, workspaceUri);
-                await this.setRunSnapshot(snapshot, workspaceUri);
-            }
-            if (snapshot.status === 'planned' || snapshot.status === 'paused' || snapshot.status === 'waiting' || snapshot.status === 'replanning') {
-                snapshot = await this.runnerClient.transitionMission(runId, 'running', undefined, workspaceUri);
-                await this.setRunSnapshot(snapshot, workspaceUri);
-            } else if (snapshot.status !== 'running') {
-                throw new Error('This mission cannot be resumed from its current state: ' + snapshot.status + '.');
-            }
-
-            let session = item.sessionId ? await this.chatService.getOrRestoreSession(item.sessionId) : undefined;
-            if (!session) session = this.chatService.createSession(ChatAgentLocation.Panel, { focus: true });
-            BreezyWorkspaceBindings.bind(session.id, workspaceUri);
-            const modelOverride = session.model.settings?.commonSettings?.modelId;
+            const session = item.sessionId ? await this.chatService.getOrRestoreSession(item.sessionId) : undefined;
+            const activeSession = session || this.chatService.createSession(ChatAgentLocation.Panel, { focus: true });
+            BreezyWorkspaceBindings.bind(activeSession.id, workspaceUri);
+            const modelOverride = activeSession.model.settings?.commonSettings?.modelId;
             const selectedModel = modelOverride
                 ? await this.languageModelRegistry.getLanguageModel(modelOverride)
                 : await this.languageModelRegistry.selectLanguageModel({
@@ -274,53 +255,24 @@ export class BreezyMissionsWidget extends Widget {
                     identifier: 'default/universal'
                 });
             if (!selectedModel || selectedModel.status.status !== 'ready') {
-                throw new Error('No ready model is configured for the Breezy chat session.');
+                throw new Error('No ready model is configured for this Breezy chat session. No fallback was used.');
             }
             const taskKind = classifyMissionTask(item.title);
             await this.saveMissionPatch(item.id, {
+                runId, sessionId: activeSession.id, requestId: undefined,
                 providerId: selectedModel.vendor || 'unknown',
-                modelId: selectedModel.id,
-                taskKind
+                modelId: selectedModel.id, taskKind, status: 'running'
             }, workspaceUri);
-            if (item.sessionId && item.requestId && snapshot.status === 'running') {
-                await this.chatService.cancelRequest(item.sessionId, item.requestId).catch(() => undefined);
-            }
-            this.chatService.setActiveSession(session.id, { focus: true });
-            const invocation = await this.chatService.sendRequest(session.id, {
-                text: '@Breezy ' + (item.sessionId
-                    ? 'Continue the mission using the existing conversation and current workspace state: '
-                    : 'Work on this mission in the active workspace: ') + item.title,
-                displayText: item.title
-            });
-            if (!invocation) {
-                throw new Error('The Breezy chat agent did not accept this mission.');
-            }
-            const request = await invocation.requestCompleted;
-            await this.saveMissionPatch(item.id, { runId, sessionId: session.id, requestId: request.id }, workspaceUri);
-            this.status.textContent = 'Mission running in the Breezy chat session. Review its changes before completion.';
-            void invocation.responseCompleted.then(async response => {
-                if (this.cancelledRunIds.has(runId) || this.pausedRunIds.has(runId)) return;
-                if (this.getWorkspaceUri() !== workspaceUri) {
-                    await this.pauseMissionForWorkspaceChange(item, workspaceUri);
-                    return;
-                }
-                if (response.isError) {
-                    const failed = await this.runnerClient.transitionMission(runId, 'failed', undefined, workspaceUri);
-                    await this.setRunSnapshot(failed, workspaceUri);
-                    this.status.textContent = 'Mission response failed. The run is saved for inspection.';
-                } else {
-                    const verifying = await this.runnerClient.transitionMission(runId, 'verifying', undefined, workspaceUri);
-                    await this.setRunSnapshot(verifying, workspaceUri);
-                    this.status.textContent = 'Breezy finished its response. Inspect the result, then mark it reviewed to complete the mission.';
-                }
-            }).catch(async error => {
-                if (this.cancelledRunIds.has(runId) || this.pausedRunIds.has(runId)) return;
-                try {
-                    const failed = await this.runnerClient.transitionMission(runId, 'failed', undefined, workspaceUri);
-                    await this.setRunSnapshot(failed, workspaceUri);
-                } catch { /* Preserve the original response failure in the status. */ }
-                this.status.textContent = error instanceof Error ? error.message : 'Mission response failed.';
-            });
+            this.chatService.setActiveSession(activeSession.id, { focus: true });
+            const started = await this.runnerClient.startMission({
+                runId, missionId: item.id, title: item.title, objective: item.title,
+                modelId: selectedModel.id, sessionId: activeSession.id
+            }, workspaceUri);
+            const runs = await this.runnerClient.listMissions(workspaceUri);
+            const snapshot = runs.find(run => run.id === started.runId);
+            if (snapshot) await this.setRunSnapshot(snapshot, workspaceUri);
+            this.status.textContent = 'Core is running this mission with the exact selected model. Workspace writes and commands remain blocked until per-operation approval is connected.';
+            void this.pollMission(runId, workspaceUri);
         } catch (error) {
             try {
                 const current = runId ? this.runSnapshots.get(runId) : undefined;
@@ -336,6 +288,25 @@ export class BreezyMissionsWidget extends Widget {
         }
     }
 
+    async pollMission(runId, workspaceUri) {
+        for (let attempt = 0; attempt < 180; attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            if (this.getWorkspaceUri() !== workspaceUri) return;
+            const runs = await this.runnerClient.listMissions(workspaceUri);
+            const snapshot = runs.find(run => run.id === runId);
+            if (!snapshot) return;
+            this.runSnapshots.set(runId, snapshot);
+            this.render();
+            if (['verifying', 'completed', 'failed', 'cancelled', 'paused'].includes(snapshot.status)) {
+                this.status.textContent = snapshot.status === 'verifying'
+                    ? 'Core produced verification evidence. Inspect the result, then explicitly mark it reviewed.'
+                    : 'Mission state: ' + snapshot.status + '.';
+                return;
+            }
+        }
+        this.status.textContent = 'Mission is still running. Its durable state remains available in this project.';
+    }
+
     async cancelMission(itemId) {
         const item = this.items.find(candidate => candidate.id === itemId);
         const workspaceUri = this.getWorkspaceUri();
@@ -344,10 +315,7 @@ export class BreezyMissionsWidget extends Widget {
         this.cancelledRunIds.add(item.runId);
         this.render();
         try {
-            if (item.sessionId && item.requestId) {
-                await this.chatService.cancelRequest(item.sessionId, item.requestId);
-            }
-            const snapshot = await this.runnerClient.transitionMission(item.runId, 'cancelled', undefined, workspaceUri);
+            const snapshot = await this.runnerClient.cancelMission(item.runId, workspaceUri);
             await this.setRunSnapshot(snapshot, workspaceUri);
             this.status.textContent = 'Mission cancelled and its lifecycle event saved.';
         } catch (error) {
@@ -367,15 +335,7 @@ export class BreezyMissionsWidget extends Widget {
         this.render();
         try {
             const now = new Date().toISOString();
-            const completed = await this.runnerClient.transitionMission(item.runId, 'completed', {
-                at: now,
-                evidence: [{
-                    id: globalThis.crypto.randomUUID(),
-                    kind: 'review',
-                    summary: 'User reviewed the mission output and workspace changes.',
-                    recordedAt: now
-                }]
-            }, workspaceUri);
+            const completed = await this.runnerClient.reviewMission(item.runId, 'User reviewed the verified mission result.', workspaceUri);
             await this.setRunSnapshot(completed, workspaceUri);
             await this.saveMissionPatch(item.id, { status: 'done' }, workspaceUri);
             if (item.providerId && item.modelId && item.taskKind) {
