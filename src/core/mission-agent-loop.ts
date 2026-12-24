@@ -153,6 +153,18 @@ export class MissionAgentLoop {
     return active.completion;
   }
 
+  /** Completes a verified mission only after a distinct, explicit user review record. */
+  async completeReview(runId: string, review: RunEvidence): Promise<RunSnapshot> {
+    const current = this.coordinator.get(runId);
+    if (!current || current.status !== "verifying") {
+      throw new Error("Only a mission awaiting review can be completed.");
+    }
+    if (review.kind !== "review" || !review.id.trim() || !review.summary.trim()) {
+      throw new Error("Mission completion requires a non-empty explicit review record.");
+    }
+    return this.coordinator.transition(runId, "completed", { at: review.recordedAt, evidence: [review] });
+  }
+
   async close(): Promise<void> {
     for (const active of this.active.values()) {
       active.controller.abort("Mission loop is shutting down.");
@@ -203,10 +215,12 @@ export class MissionAgentLoop {
             signal: active.controller.signal,
           });
           assertActive(active.controller.signal);
-          if (!Array.isArray(evidence) || evidence.length === 0) throw new Error("Independent verification produced no evidence.");
-          const completed = await this.coordinator.transition(runId, "completed", { evidence });
-          await this.append("mission.completed", { runId, summary, evidence });
-          return completed;
+          if (!Array.isArray(evidence) || evidence.some(item => !item || !["test", "build", "runtime"].includes(item.kind))) {
+            throw new Error("Automated verification may only contribute test, build, or runtime evidence.");
+          }
+          const awaitingReview = await this.coordinator.transition(runId, "verifying", { evidence });
+          await this.append("mission.ready-for-review", { runId, summary, evidence });
+          return awaitingReview;
         }
         if (response.kind !== "tool_calls" || !Array.isArray(response.calls) || response.calls.length === 0) {
           throw new Error("The model returned an invalid mission turn.");
