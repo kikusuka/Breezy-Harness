@@ -7,8 +7,8 @@ describe("readMissionTranscript", () => {
       { sequence: 1, type: "mission.message", payload: { runId: "run-a", message: { role: "user", content: "Fix tests" } } },
       { sequence: 2, type: "mission.message", payload: { runId: "run-b", message: { role: "user", content: "Other task" } } },
       { sequence: 3, type: "mission.message", payload: { runId: "run-a", message: { role: "assistant", content: "I will inspect the tests." } } },
-      { sequence: 4, type: "mission.tool-dispatch.result", payload: { runId: "run-a", callId: "call-1", tool: "test", output: "2 tests failed" } },
-      { sequence: 5, type: "mission.tool-dispatch.intent", payload: { runId: "run-a", callId: "call-2" } },
+      { sequence: 4, type: "mission.message", payload: { runId: "run-a", message: { role: "tool", toolCallId: "call-1", content: "2 tests failed" } } },
+      { sequence: 5, type: "mission.tool-dispatch-started", payload: { runId: "run-a", callId: "call-2", tool: "test" } },
     ], "run-a");
     expect(result).toEqual([
       { role: "user", content: "Fix tests" },
