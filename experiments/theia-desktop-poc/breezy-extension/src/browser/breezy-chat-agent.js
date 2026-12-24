@@ -13,15 +13,15 @@ Breezy's permission-controlled Core and Runner boundary.`
 });
 
 function classifyTask(text) {
-    if (/\\b(json|yaml|csv|schema|structured output)\\b/i.test(text)) return "structured";
-    if (/\\b(research|compare|sources|investigate|survey|latest)\\b/i.test(text)) return "research";
-    if (/\\b(code|implement|fix|refactor|debug|test|build|typescript|python|function|class)\\b/i.test(text)) return "coding";
+    if (/\b(json|yaml|csv|schema|structured output)\b/i.test(text)) return "structured";
+    if (/\b(research|compare|sources|investigate|survey|latest)\b/i.test(text)) return "research";
+    if (/\b(code|implement|fix|refactor|debug|test|build|typescript|python|function|class)\b/i.test(text)) return "coding";
     return "analysis";
 }
 
 function classifyComplexity(text) {
-    if (text.length > 1200 || /\\b(end-to-end|architecture|migrate|multiple files|across the project|entire codebase|multi-step)\\b/i.test(text)) return "high";
-    if (text.length < 180 && !/\\b(and then|also|plus|while|after)\\b/i.test(text)) return "low";
+    if (text.length > 1200 || /\b(end-to-end|architecture|migrate|multiple files|across the project|entire codebase|multi-step)\b/i.test(text)) return "high";
+    if (text.length < 180 && !/\b(and then|also|plus|while|after)\b/i.test(text)) return "low";
     return "medium";
 }
 
@@ -40,7 +40,7 @@ function formatAdaptation(adaptation) {
     ];
     if (adaptation.contextBudgetTokens) lines.push(`- Context target: ${adaptation.contextBudgetTokens} tokens; keep supplied context focused.`);
     if (adaptation.maxOutputTokens) lines.push(`- Provider output limit: ${adaptation.maxOutputTokens} tokens.`);
-    return lines.join("\\n");
+    return lines.join("\n");
 }
 
 export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
@@ -64,7 +64,7 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
         if (!base || !ChatSessionContext.is(context) || !context.request) return base;
         try {
             const languageModel = await this.getLanguageModelForRequest(context.request, this.defaultLanguageModelPurpose);
-            const requestText = context.request.message.parts.map(part => part.promptText).join("\\n");
+            const requestText = context.request.message.parts.map(part => part.promptText).join("\n");
             const model = {
                 providerId: languageModel.vendor || "unknown",
                 modelId: languageModel.id,
@@ -79,12 +79,12 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
                 complexity: classifyComplexity(requestText),
                 requestedToolUse: true
             });
-            return { ...base, text: `${base.text}\\n\\n${formatAdaptation(adaptation)}` };
+            return { ...base, text: `${base.text}\n\n${formatAdaptation(adaptation)}` };
         } catch (error) {
             this.logger.warn('Could not load the model-adaptive profile; using conservative workflow.', error);
             return {
                 ...base,
-                text: `${base.text}\\n\\nUse a conservative workflow: decompose complex tasks, make one tool call at a time, verify important results independently, and escalate when repeated attempts fail. Core permissions and approvals remain authoritative.`
+                text: `${base.text}\n\nUse a conservative workflow: decompose complex tasks, make one tool call at a time, verify important results independently, and escalate when repeated attempts fail. Core permissions and approvals remain authoritative.`
             };
         }
     }
