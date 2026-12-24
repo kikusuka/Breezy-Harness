@@ -1,0 +1,83 @@
+/* Shared Breezy visual language: icy accents, quiet surfaces, and Theia-aware contrast. */
+.breezy-home-widget,
+.breezy-agents-widget,
+.breezy-missions-widget,
+.breezy-activity-widget,
+.breezy-workspace-widget {
+    --breezy-canvas: var(--theia-editor-background);
+    --breezy-surface: var(--theia-sideBar-background);
+    --breezy-ink: var(--theia-ui-font-color1);
+    --breezy-muted: var(--theia-descriptionForeground);
+    --breezy-line: var(--theia-panel-border);
+    --breezy-line-strong: var(--theia-dropdown-border);
+    --breezy-blue: var(--theia-button-background);
+    --breezy-blue-hover: var(--theia-button-hoverBackground);
+    --breezy-focus: var(--theia-focusBorder);
+    color: var(--breezy-ink);
+    background: var(--breezy-canvas);
+    font-family: var(--theia-ui-font-family, system-ui, sans-serif);
+}
+.breezy-home-content,
+.breezy-agents-content,
+.breezy-missions-content,
+.breezy-activity-content,
+.breezy-workspace-content {
+    color: var(--breezy-ink);
+    line-height: 1.5;
+}
+.breezy-home-content h1,
+.breezy-agents-content h1,
+.breezy-missions-content h2,
+.breezy-activity-content h2,
+.breezy-workspace-content h2 {
+    color: var(--breezy-ink);
+    text-wrap: balance;
+}
+.breezy-home-project,
+.breezy-home-empty,
+.breezy-home-metric,
+.breezy-home-action,
+.breezy-agents-roster,
+.breezy-agents-center,
+.breezy-agents-controls,
+.breezy-agents-model-profile,
+.breezy-mission-row,
+.breezy-activity-item {
+    border-color: var(--breezy-line);
+    border-radius: 10px;
+    background: var(--breezy-surface);
+}
+.breezy-home-action,
+.breezy-agents-composer-footer button,
+.breezy-missions-form button,
+.breezy-activity-heading button,
+.breezy-workspace-open,
+.breezy-workspace-action {
+    transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+.breezy-home-action:focus-visible,
+.breezy-agents-prompt:focus-visible,
+.breezy-agents-composer-footer button:focus-visible,
+.breezy-agents-controls button:focus-visible,
+.breezy-missions-form input:focus-visible,
+.breezy-missions-form button:focus-visible,
+.breezy-mission-row input:focus-visible,
+.breezy-activity-heading button:focus-visible,
+.breezy-workspace-open:focus-visible,
+.breezy-workspace-select:focus-visible,
+.breezy-workspace-toggle input:focus-visible,
+.breezy-workspace-action:focus-visible {
+    outline: 2px solid var(--breezy-focus);
+    outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .breezy-home-widget *,
+    .breezy-agents-widget *,
+    .breezy-missions-widget *,
+    .breezy-activity-widget *,
+    .breezy-workspace-widget * {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
