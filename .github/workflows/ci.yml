@@ -1,4 +1,4 @@
-name: Build
+name: Build # Validates the V1 completion branch as well as main
 
 on:
   push:
