@@ -79,6 +79,12 @@ class BreezyRunnerServiceImpl {
         const runtime = await this.getRuntime(root);
         return runtime.listUnresolvedToolDispatches();
     }
+    async reconcileToolDispatch(runId, callId, outcome, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        if (outcome !== "applied" && outcome !== "not_applied") throw new Error("A valid reconciliation outcome is required.");
+        return runtime.reconcileToolDispatch(runId, callId, outcome);
+    }
     async reviewMission(runId, summary, expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
