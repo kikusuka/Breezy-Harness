@@ -196,6 +196,12 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       await journal.append("mission.user-reviewed", { runId, evidence }, at);
       return completed;
     },
+    async resumeMission(runId: string, input: string) {
+      const loop = missionLoops.get(runId);
+      if (!loop) throw new Error("This mission cannot be resumed after a desktop restart. Review its recovery state and start a new attempt only when safe.");
+      await loop.resume(runId, input);
+      return runCoordinator.get(runId);
+    },
     async cancelMission(runId: string) {
       const loop = missionLoops.get(runId);
       if (!loop) throw new Error("This mission is not active in the current desktop process. It was not replayed.");
