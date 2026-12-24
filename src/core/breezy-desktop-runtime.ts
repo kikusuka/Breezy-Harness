@@ -1,19 +1,23 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, open, realpath, lstat } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { RunnerProcessHost, createRunnerEnvironment } from "../../experiments/runner-prototype/runner-process-host.mjs";
+import { RunnerProcessHost } from "../../experiments/runner-prototype/runner-process-host.mjs";
+import { createEventJournal } from "../../packages/journal/src/event-journal.js";
 import { createPermissionEnforcedRunnerGateway, type RunnerRequest } from "./runner-gateway";
 import { createRunnerProcessTransport } from "./runner-process-transport";
 export async function createBreezyDesktopRuntime(workspacePath: string, runnerEntry: string) {
- if (typeof workspacePath!=="string"||!path.isAbsolute(workspacePath)) throw new Error("A trusted absolute workspace root is required.");
+ if(typeof workspacePath!=="string"||!path.isAbsolute(workspacePath))throw new Error("A trusted absolute workspace root is required.");
  const root=await realpath(workspacePath);if(!(await lstat(root)).isDirectory())throw new Error("Workspace root must be a directory.");
  const projectId=createHash("sha256").update(root).digest("hex");
- const auditDir=path.join(os.homedir(),".breezy-harness","audit");await mkdir(auditDir,{recursive:true,mode:0o700});
- const auditPath=path.join(auditDir,projectId+".jsonl");
- const journal={async append(type:string,payload:unknown){const h=await open(auditPath,"a",0o600);try{await h.writeFile(JSON.stringify({type,payload,at:new Date().toISOString()})+"\n","utf8");await h.sync();}finally{await h.close();}return {durable:true};}};
- const env={...createRunnerEnvironment(),...(process.versions.electron?{ELECTRON_RUN_AS_NODE:"1"}:{})};
- const host=new RunnerProcessHost({workspaceRoot:root,runnerEntry,timeoutMs:15000,env});
+ const auditRoot=path.join(os.homedir(),".breezy-harness","projects",projectId);
+ const journal=await createEventJournal(auditRoot);
+ const env:Record<string,string>={};
+ for(const key of ["PATH","PATHEXT","SYSTEMROOT","WINDIR","TEMP","TMP","TMPDIR"]){
+  const value=process.env[key];if(typeof value==="string"&&value.length>0)env[key]=value;
+ }
+ if(process.versions["electron"])env.ELECTRON_RUN_AS_NODE="1";
+ const host=new RunnerProcessHost({workspaceRoot:root,runnerEntry,timeoutMs:15000,env:Object.freeze(env)});
  const requestApprovalById=new Map<string,boolean>();
  const gateway=createPermissionEnforcedRunnerGateway({transport:createRunnerProcessTransport(host),journal,context:{projectId},
   getPolicies:()=>[
@@ -29,6 +33,6 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
    try{return await gateway.execute({version:1,id,method:input.method,...(input.path!==undefined?{path:input.path}:{}),...(input.content!==undefined?{content:input.content}:{}),...(input.command!==undefined?{command:input.command}:{}),...(input.args!==undefined?{args:input.args}:{})});}
    finally{requestApprovalById.delete(id);}
   },
-  async dispose(){await host.stop();}
+  async dispose(){try{await host.stop();}finally{await journal.close();}}
  });
 }
