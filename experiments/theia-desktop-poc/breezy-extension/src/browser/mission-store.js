@@ -11,7 +11,10 @@ export function isMission(value) {
         && ['open', 'done'].includes(value.status)
         && (value.runId === undefined || (typeof value.runId === 'string' && value.runId.length > 0))
         && (value.sessionId === undefined || typeof value.sessionId === 'string')
-        && (value.requestId === undefined || typeof value.requestId === 'string');
+        && (value.requestId === undefined || typeof value.requestId === 'string')
+        && (value.providerId === undefined || (typeof value.providerId === 'string' && value.providerId.length > 0))
+        && (value.modelId === undefined || (typeof value.modelId === 'string' && value.modelId.length > 0))
+        && (value.taskKind === undefined || ['coding', 'analysis', 'research', 'structured'].includes(value.taskKind));
 }
 
 export function parseMissions(serialized) {

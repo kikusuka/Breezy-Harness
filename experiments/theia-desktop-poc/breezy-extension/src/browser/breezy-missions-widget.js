@@ -3,21 +3,30 @@ import { Widget } from '@theia/core/lib/browser';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { ChatAgentLocation, ChatService } from '@theia/ai-chat/lib/common';
+import { LanguageModelRegistry } from '@theia/ai-core/lib/common';
 import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
 import { parseMissions, serializeMissions, MAX_MISSIONS } from './mission-store.js';
 
 const STORE_NAME = 'missions.json';
 const TERMINAL_STATES = new Set(['completed', 'failed', 'cancelled']);
 
+function classifyMissionTask(text) {
+    if (/\\b(json|yaml|csv|schema|structured output)\\b/i.test(text)) return 'structured';
+    if (/\\b(research|compare|sources|investigate|survey|latest)\\b/i.test(text)) return 'research';
+    if (/\\b(code|implement|fix|refactor|debug|test|build|typescript|python|function|class)\\b/i.test(text)) return 'coding';
+    return 'analysis';
+}
+
 export class BreezyMissionsWidget extends Widget {
     static ID = 'breezy.missions';
 
-    constructor(workspaceService, fileService, chatService, runnerClient) {
+    constructor(workspaceService, fileService, chatService, runnerClient, languageModelRegistry) {
         super();
         this.workspaceService = workspaceService;
         this.fileService = fileService;
         this.chatService = chatService;
         this.runnerClient = runnerClient;
+        this.languageModelRegistry = languageModelRegistry;
         this.items = [];
         this.runSnapshots = new Map();
         this.runtimeAvailable = false;
@@ -196,6 +205,21 @@ export class BreezyMissionsWidget extends Widget {
                 throw new Error('This mission cannot be resumed from its current state: ' + snapshot.status + '.');
             }
 
+            const selectedModel = await this.languageModelRegistry.selectLanguageModel({
+                agent: 'Breezy',
+                purpose: 'chat',
+                identifier: 'default/universal'
+            });
+            if (!selectedModel || selectedModel.status.status !== 'ready') {
+                throw new Error('No ready model is configured for the Breezy chat agent.');
+            }
+            const taskKind = classifyMissionTask(item.title);
+            await this.saveMissionPatch(item.id, {
+                providerId: selectedModel.vendor || 'unknown',
+                modelId: selectedModel.id,
+                taskKind
+            });
+
             let session = item.sessionId ? await this.chatService.getOrRestoreSession(item.sessionId) : undefined;
             if (!session) session = this.chatService.createSession(ChatAgentLocation.Panel, { focus: true });
             this.chatService.setActiveSession(session.id, { focus: true });
@@ -280,7 +304,24 @@ export class BreezyMissionsWidget extends Widget {
             });
             await this.setRunSnapshot(completed);
             await this.saveMissionPatch(item.id, { status: 'done' });
-            this.status.textContent = 'Mission marked complete with an explicit user review record.';
+            if (item.providerId && item.modelId && item.taskKind) {
+                try {
+                    await this.runnerClient.recordVerifiedModelOutcome({
+                        id: globalThis.crypto.randomUUID(),
+                        providerId: item.providerId,
+                        modelId: item.modelId,
+                        taskKind: item.taskKind,
+                        succeeded: true,
+                        verified: true,
+                        recordedAt: now
+                    });
+                    this.status.textContent = 'Mission reviewed and completed. This verified result was added to the model calibration history.';
+                } catch {
+                    this.status.textContent = 'Mission completed with a review record. Model calibration could not save this sample.';
+                }
+            } else {
+                this.status.textContent = 'Mission marked complete with an explicit user review record.';
+            }
         } catch (error) {
             this.status.textContent = error instanceof Error ? error.message : 'Could not verify mission.';
         } finally {
@@ -329,4 +370,5 @@ inject(WorkspaceService)(BreezyMissionsWidget, undefined, 0);
 inject(FileService)(BreezyMissionsWidget, undefined, 1);
 inject(ChatService)(BreezyMissionsWidget, undefined, 2);
 inject(BreezyRunnerClient)(BreezyMissionsWidget, undefined, 3);
+inject(LanguageModelRegistry)(BreezyMissionsWidget, undefined, 4);
 injectable()(BreezyMissionsWidget);

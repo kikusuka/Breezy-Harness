@@ -44,3 +44,19 @@ test('rejects malformed recovery references', () => {
     assert.throws(() => parseMissions(JSON.stringify([{ ...valid, sessionId: 42 }])), /invalid format/);
     assert.throws(() => parseMissions(JSON.stringify([{ ...valid, requestId: {} }])), /invalid format/);
 });
+
+test('round-trips model calibration identity with a mission', () => {
+    const linked = {
+        ...valid,
+        providerId: 'local',
+        modelId: 'model-42',
+        taskKind: 'coding'
+    };
+    assert.deepEqual(parseMissions(serializeMissions([linked])), [linked]);
+});
+
+test('rejects invalid model calibration metadata', () => {
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, providerId: '' }])), /invalid format/);
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, modelId: 12 }])), /invalid format/);
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, taskKind: 'guess' }])), /invalid format/);
+});
