@@ -33,20 +33,25 @@ Model self-reports and unreviewed responses are not calibration evidence. If the
 
 Mission definitions and chat/session recovery references live in the project-local `.breezy/missions.json`. Lifecycle snapshots and permission decisions live in the project-specific hash-chained journal under the user's Breezy data directory.
 
-Starting a mission creates a durable run, transitions it through planned/running, and sends the task to the actual `@Breezy` chat agent. When the response finishes, the run enters `verifying`; it is not silently marked complete. The user reviews the changes and explicitly confirms completion. Cancellation is routed to the chat request and recorded in Core.
+Starting a mission creates a durable run and hands it to Core's bounded `MissionAgentLoop`. The backend resolves the exact model ID selected in the Theia session; unavailable models fail closed rather than silently falling back. Model tool proposals return to Core as data. Core enforces turn/tool limits and routes every workspace operation through the permission-enforcing Runner gateway.
 
-On application restart, any run left in `running` is moved to `paused`. The Missions view can restore the saved chat session and resume from the current workspace state.
+Workspace writes and diagnostic commands create a durable approval request and wait for a one-operation user decision. Writes are read back and compared with the requested content; diagnostic commands require exit code 0. File reads and directory listings record successful runtime evidence. The mission enters `verifying` only when the independent runtime verifier has evidence. The user must inspect the result and explicitly review it before Core records `completed`. A mission that asks for input pauses in `waiting` until the user answers. Cancellation aborts the model request and any pending approval.
+
+On application restart, runs left in `running`, `waiting`, or `replanning` are moved to `paused`. Dispatch intents without a matching result are shown as uncertain and are never replayed automatically. The user inspects the workspace, records whether each interrupted operation took effect, and that recovery note is included in the next attempt. User, assistant, and successful tool messages are journaled and reconstructed in the Missions view for inspection after restart. The in-memory model execution itself is not rehydrated: continuing work starts a new attempt from the current workspace and explicit recovery notes, never by silently replaying an interrupted model/tool sequence.
 
 ## Workspace boundary
 
-Every renderer-to-Core operation carries the URI of the workspace that initiated it. The backend compares that URI with the active Theia workspace before resolving a project runtime. A workspace switch causes an in-flight chat request to be cancelled; a late RPC from the old project is rejected rather than redirected to the newly active project.
+Every renderer-to-Core operation carries the URI of the workspace that initiated it. The backend compares that URI with the active Theia workspace before resolving a project runtime. A workspace switch requests a pause for running or waiting missions; the loop stops before its next tool dispatch, while an already-approved operation may finish. A late RPC from the old project is rejected rather than redirected to the newly active project.
 
 The activity view receives sanitized event summaries from Core. It does not read or expose raw Runner request content.
 
 ## Current limitations
 
 - Task classification and complexity estimation are heuristic, not a learned classifier.
+- V1 execution is limited to one local project folder and one active mission model at a time. Multi-repository, multi-agent, and adaptive-layout controls are saved preferences only; they do not enable those execution modes yet.
 - Context budgeting is advisory; hard context compaction/pruning remains future work.
 - Theia 1.78 does not provide a universal explicit tool-capability flag for every provider/model. Unknown support is therefore treated conservatively.
-- Calibration currently uses explicit human review evidence. Automated test/build/runtime verification adapters can add stronger evidence later.
-- Runner remains a restricted child-process prototype, not an OS-level sandbox.
+- Runtime evidence proves that a Runner operation succeeded; it does not prove semantic correctness of the overall task. User review remains mandatory.
+- Mission transcripts are reconstructed for inspection after restart, but the active model loop is not resumed in-place. Uncertain tool dispatches require explicit user reconciliation; no automatic replay is attempted.
+- Approval requests left unanswered by a process restart are durably recorded as denied before the runtime accepts new work.
+- Runner remains a restricted child-process prototype, not an OS-level sandbox. It permits fixed diagnostics, read-only Git inspection, and only declared package scripts named `test`, `build`, `typecheck`, `lint`, or `check`. Each process operation requires one-time user approval. Package scripts execute project code as the current OS user; arbitrary command strings, installs, shell chaining, and extra arguments remain disabled.

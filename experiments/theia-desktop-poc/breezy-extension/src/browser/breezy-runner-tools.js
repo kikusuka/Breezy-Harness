@@ -12,14 +12,12 @@ class BreezyToolProvider {
   const request={method};
   if(method!=="list"&&typeof args.path!=="string")throw new Error("A project-relative path is required.");
   if(typeof args.path==="string")request.path=args.path;
-  let approved=false;
   if(method==="write"){
    if(typeof args.content!=="string")throw new Error("File content must be a string.");
    request.content=args.content;
-   approved=window.confirm("Breezy permission request\n\nAllow this file write once?\n"+args.path);
   }
   if(context?.cancellationToken?.isCancellationRequested)throw new Error("Breezy tool call was cancelled before dispatch.");
-  const result=await this.runner.execute(request,approved,roots[0].resource.toString());
+  const result=await this.runner.execute(request,roots[0].resource.toString());
   if(!result.ok)throw new Error(result.error?.message||"Runner operation failed.");
   return JSON.stringify(result.result);
  }

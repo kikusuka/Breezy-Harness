@@ -7,7 +7,7 @@ const PROTOCOL_VERSION = 1;
 const MAX_LINE_BYTES = 1024 * 1024;
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_OUTPUT_BYTES = 64 * 1024;
-const COMMAND_TIMEOUT_MS = 10_000;
+const COMMAND_TIMEOUT_MS = 100_000;
 const MAX_PENDING_REQUESTS = 64;
 
 class RunnerError extends Error {
@@ -71,53 +71,71 @@ export async function createRunner(workspacePath) {
     return target;
   }
 
-  async function runDiagnostic(command, args) {
-    const allowed = new Map([
-      ["node", ["--version"]],
-      ["git", ["--version"]],
-    ]);
-    const expected = allowed.get(command);
-    if (!expected || !Array.isArray(args) || args.length !== expected.length || args.some((arg, index) => arg !== expected[index])) {
-      throw new RunnerError("COMMAND_NOT_ALLOWED", "Only the exact diagnostic commands node --version and git --version are allowed.");
+  async function runApprovedCommand(command, args) {
+    if (typeof command !== "string" || !Array.isArray(args) || !args.every(value => typeof value === "string")) {
+      throw new RunnerError("INVALID_REQUEST", "Command and string arguments are required.");
     }
-
+    const fixedCommands = [
+      ["node", ["--version"]], ["git", ["--version"]], ["npm", ["--version"]],
+      ["pnpm", ["--version"]], ["yarn", ["--version"]],
+      ["git", ["status", "--short"]], ["git", ["diff", "--stat"]],
+      ["git", ["diff", "--check"]], ["git", ["log", "-5", "--oneline"]],
+    ];
+    const isFixedCommand = fixedCommands.some(([name, expected]) =>
+      name === command && expected.length === args.length && expected.every((value, index) => value === args[index]));
+    let useShell = false;
+    if (!isFixedCommand) {
+      const scripts = new Set(["test", "build", "typecheck", "lint", "check"]);
+      let script;
+      if (["npm", "pnpm", "yarn"].includes(command)) {
+        if (args.length === 1 && scripts.has(args[0])) script = args[0];
+        else if (args.length === 2 && args[0] === "run" && scripts.has(args[1])) script = args[1];
+      }
+      if (!script) {
+        throw new RunnerError("COMMAND_NOT_ALLOWED", "Only fixed diagnostics, read-only Git inspection, and package scripts (test, build, typecheck, lint, check) are allowed.");
+      }
+      let manifest;
+      try {
+        const manifestPath = await resolveExisting("package.json");
+        const manifestInfo = await lstat(manifestPath);
+        if (!manifestInfo.isFile() || manifestInfo.size > MAX_FILE_BYTES) throw new Error("Invalid package manifest size.");
+        manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+      } catch {
+        throw new RunnerError("PACKAGE_SCRIPT_UNAVAILABLE", "A valid workspace package.json is required to run project scripts.");
+      }
+      if (!manifest || !manifest.scripts || typeof manifest.scripts[script] !== "string" || !manifest.scripts[script].trim()) {
+        throw new RunnerError("PACKAGE_SCRIPT_UNAVAILABLE", "The workspace does not declare the requested " + script + " script.");
+      }
+      // Windows package managers are .cmd shims. Shell execution is enabled only
+      // after both the executable and the complete argument list passed the allowlist.
+      useShell = process.platform === "win32";
+    }
     return await new Promise((resolve, reject) => {
-      const child = spawn(command, expected, {
-        cwd: root,
-        shell: false,
-        windowsHide: true,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
       let stdout = "";
       let stderr = "";
       let outputBytes = 0;
       let timedOut = false;
       let outputExceeded = false;
-      const timer = setTimeout(() => {
-        timedOut = true;
-        child.kill();
-      }, COMMAND_TIMEOUT_MS);
-
+      const child = spawn(command, args, {
+        cwd: root, shell: useShell, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
+      });
+      const timer = setTimeout(() => { timedOut = true; child.kill(); }, COMMAND_TIMEOUT_MS);
       const collect = (target) => (chunk) => {
         outputBytes += chunk.length;
-        if (outputBytes > MAX_OUTPUT_BYTES) {
-          outputExceeded = true;
-          child.kill();
-          return;
-        }
+        if (outputBytes > MAX_OUTPUT_BYTES) { outputExceeded = true; child.kill(); return; }
         if (target === "stdout") stdout += chunk.toString("utf8");
         else stderr += chunk.toString("utf8");
       };
       child.stdout.on("data", collect("stdout"));
       child.stderr.on("data", collect("stderr"));
-      child.once("error", (error) => {
+      child.once("error", error => {
         clearTimeout(timer);
         reject(new RunnerError("PROCESS_START_FAILED", error.message));
       });
-      child.once("close", (code) => {
+      child.once("close", code => {
         clearTimeout(timer);
         if (outputExceeded) return reject(new RunnerError("OUTPUT_LIMIT", "Command output exceeded the 64 KiB limit."));
-        if (timedOut) return reject(new RunnerError("COMMAND_TIMEOUT", "Command exceeded the 10 second time limit."));
+        if (timedOut) return reject(new RunnerError("COMMAND_TIMEOUT", "Command exceeded the 100 second time limit."));
         resolve({ exitCode: code ?? -1, stdout, stderr });
       });
     });
@@ -165,7 +183,7 @@ export async function createRunner(workspacePath) {
           break;
         }
         case "run":
-          result = await runDiagnostic(request.command, request.args);
+          result = await runApprovedCommand(request.command, request.args);
           break;
         default:
           throw new RunnerError("UNKNOWN_METHOD", `Unknown Runner method: ${request.method}`);

@@ -22,3 +22,22 @@
 .breezy-mission-actions button:disabled { opacity: .55; cursor: wait; }
 .breezy-mission-actions button:focus-visible { outline: 2px solid var(--theia-focusBorder); outline-offset: 2px; }
 @media (max-width: 520px) { .breezy-mission-row { flex-direction: column; align-items: stretch; } .breezy-mission-actions { justify-content: flex-start; } }
+
+.breezy-mission-approvals { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--theia-focusBorder); border-radius: 9px; background: var(--theia-sideBar-background); }
+.breezy-mission-approvals h3 { margin: 0; font-size: 13px; font-weight: 650; }
+.breezy-mission-approval { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.breezy-mission-approval p { flex: 1 1 220px; margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.breezy-mission-approval button { min-height: 30px; padding: 5px 10px; border: 1px solid var(--theia-panel-border); border-radius: 7px; color: var(--theia-ui-font-color1); background: var(--theia-editor-background); font-size: 11px; cursor: pointer; }
+.breezy-mission-approval button:focus-visible { outline: 2px solid var(--theia-focusBorder); outline-offset: 2px; }
+
+.breezy-mission-recovery { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--theia-errorForeground); border-radius: 9px; background: var(--theia-sideBar-background); }
+.breezy-mission-recovery h3 { margin: 0; font-size: 13px; font-weight: 650; }
+.breezy-mission-recovery-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.breezy-mission-recovery-item p { flex: 1 1 240px; margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.breezy-mission-recovery-item button { min-height: 30px; padding: 5px 10px; border: 1px solid var(--theia-panel-border); border-radius: 7px; color: var(--theia-ui-font-color1); background: var(--theia-editor-background); font-size: 11px; cursor: pointer; }
+.breezy-mission-recovery-item button:focus-visible { outline: 2px solid var(--theia-focusBorder); outline-offset: 2px; }
+.breezy-mission-transcript { margin-top: 8px; padding: 9px; border: 1px solid var(--theia-panel-border); border-radius: 8px; background: var(--theia-editor-background); }
+.breezy-mission-transcript summary { cursor: pointer; font-size: 11px; font-weight: 650; }
+.breezy-mission-transcript-message { display: flex; flex-direction: column; gap: 3px; margin: 8px 0 0; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.breezy-mission-transcript-message strong { color: var(--theia-descriptionForeground); text-transform: capitalize; }
+.breezy-mission-transcript-message span { color: var(--theia-ui-font-color1); }

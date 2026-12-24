@@ -1,7 +1,10 @@
 import { ConnectionHandler, RpcConnectionHandler } from "@theia/core/lib/common/messaging";
-import { ContainerModule, inject, injectable } from "@theia/core/shared/inversify";
+import { inject, injectable } from "@theia/core/shared/inversify";
+import { ConnectionContainerModule } from "@theia/core/lib/node/messaging/connection-container-module";
 import URI from "@theia/core/lib/common/uri";
 import { WorkspaceServer } from "@theia/workspace/lib/common";
+import { LanguageModelRegistry } from "@theia/ai-core/lib/common";
+import { CancellationTokenSource } from "@theia/core";
 import { BreezyRunnerService, breezyRunnerPath } from "../common/breezy-runner-protocol.js";
 import { createBreezyDesktopRuntime } from "./breezy-desktop-runtime.js";
 import { createRequire } from "node:module";
@@ -10,8 +13,9 @@ import path from "node:path";
 import { lstat } from "node:fs/promises";
 
 class BreezyRunnerServiceImpl {
-    constructor(workspaceServer) {
+    constructor(workspaceServer, languageModelRegistry) {
         this.workspaceServer = workspaceServer;
+        this.languageModelRegistry = languageModelRegistry;
         this.runtimes = new Map();
         this.trustedWorkspaceUris = new Set();
     }
@@ -36,10 +40,10 @@ class BreezyRunnerServiceImpl {
         }
         return root;
     }
-    async execute(request, approved, expectedWorkspaceUri) {
+    async execute(request, expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
-        return runtime.execute({ ...request, approved: approved === true });
+        return runtime.execute(request);
     }
     async getModelAdaptation(input, expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
@@ -51,6 +55,61 @@ class BreezyRunnerServiceImpl {
         const runtime = await this.getRuntime(root);
         return runtime.createMission(id, options);
     }
+    async listPendingApprovals(expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.listPendingApprovals();
+    }
+    async resolveApproval(id, approved, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.resolveApproval(id, approved === true);
+    }
+    async startMission(input, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        const model = await this.languageModelRegistry.getLanguageModel(input?.modelId);
+        if (!model || model.status?.status !== "ready") {
+            throw new Error("The exact selected model is unavailable. Choose a ready model; Breezy will not silently substitute another.");
+        }
+        return runtime.startMission(input, model, () => new CancellationTokenSource());
+    }
+    async getMissionDetails(runId, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.getMissionDetails(runId);
+    }
+    async listUnresolvedToolDispatches(expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.listUnresolvedToolDispatches();
+    }
+    async reconcileToolDispatch(runId, callId, outcome, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        if (outcome !== "applied" && outcome !== "not_applied") throw new Error("A valid reconciliation outcome is required.");
+        return runtime.reconcileToolDispatch(runId, callId, outcome);
+    }
+    async reviewMission(runId, summary, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.reviewMission(runId, summary);
+    }
+    async pauseMission(runId, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.pauseMission(runId);
+    }
+    async resumeMission(runId, input, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.resumeMission(runId, input);
+    }
+    async cancelMission(runId, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.cancelMission(runId);
+    }
     async transitionMission(id, nextStatus, options, expectedWorkspaceUri) {
         const allowInactive = nextStatus === "paused" || nextStatus === "cancelled";
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri, allowInactive);
@@ -61,6 +120,11 @@ class BreezyRunnerServiceImpl {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
         return runtime.listMissions();
+    }
+    async listMissionTranscript(runId, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.listMissionTranscript(runId);
     }
     async listActivityEvents(limit, expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
@@ -89,9 +153,10 @@ class BreezyRunnerServiceImpl {
     }
 }
 inject(WorkspaceServer)(BreezyRunnerServiceImpl, undefined, 0);
+inject(LanguageModelRegistry)(BreezyRunnerServiceImpl, undefined, 1);
 injectable()(BreezyRunnerServiceImpl);
 
-export default new ContainerModule(bind => {
+export default ConnectionContainerModule.create(({ bind }) => {
     bind(BreezyRunnerService).to(BreezyRunnerServiceImpl).inSingletonScope();
     bind(ConnectionHandler)
         .toDynamicValue(ctx => new RpcConnectionHandler(breezyRunnerPath, () => ctx.container.get(BreezyRunnerService)))
