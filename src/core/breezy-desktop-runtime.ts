@@ -177,6 +177,25 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       const handle = await loop.start({ id: input.missionId, title: input.title, objective: input.objective });
       return { runId: handle.runId, status: runCoordinator.get(handle.runId)?.status ?? "running" };
     },
+    getMissionDetails(runId: string) {
+      let details: { summary?: string; question?: string; error?: string; evidence?: unknown[] } = {};
+      for (const event of journal.snapshot()) {
+        const payload = event.payload && typeof event.payload === "object" ? event.payload as Record<string, unknown> : {};
+        if (payload.runId !== runId) continue;
+        if (event.type === "mission.awaiting-review") {
+          details = {
+            ...details,
+            ...(typeof payload.summary === "string" ? { summary: payload.summary } : {}),
+            ...(Array.isArray(payload.evidence) ? { evidence: payload.evidence } : {}),
+          };
+        } else if (event.type === "mission.waiting-for-input" && typeof payload.question === "string") {
+          details = { ...details, question: payload.question };
+        } else if (event.type === "mission.failed" && typeof payload.error === "string") {
+          details = { ...details, error: payload.error };
+        }
+      }
+      return details;
+    },
     listUnresolvedToolDispatches() {
       const pending = new Map<string, { runId: string; callId: string; tool: string }>();
       for (const event of journal.snapshot()) {
