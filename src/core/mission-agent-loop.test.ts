@@ -112,6 +112,10 @@ describe("MissionAgentLoop", () => {
     expect(loop.listUnresolvedToolDispatches()).toEqual([{
       runId: "run-interrupted", callId: "call-interrupted", tool: "write_file",
     }]);
+    await journal.append("mission.tool-dispatch-reconciled", {
+      runId: "run-interrupted", callId: "call-interrupted", outcome: "applied",
+    });
+    expect(loop.listUnresolvedToolDispatches()).toEqual([]);
     await loop.close();
   });
   it("rejects invalid mission input", async () => {
