@@ -51,7 +51,7 @@ describe("model-adaptive harness policy", () => {
   it("always keeps Core permissions authoritative in generated instructions", () => {
     const instructions = formatAdaptationInstructions(deriveModelAdaptation({ model, taskKind: "coding", complexity: "low", outcomes: strongHistory, requestedToolUse: true }));
     expect(instructions).toContain("Core approval and denial decisions are authoritative");
-    expect(instructions).toContain("Independently verify");
+    expect(instructions).toContain("Verify the result with an appropriate check");
   });
   it("rejects impossible or malformed provider metadata", () => {
     expect(() => deriveModelAdaptation({ model: { providerId: "p", modelId: "m", contextWindowTokens: 0 }, taskKind: "coding", complexity: "low" })).toThrow("positive safe integer");
