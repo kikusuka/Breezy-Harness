@@ -76,17 +76,6 @@ function parseTurn(value: unknown): MissionModelTurn {
   throw new Error("The model returned an unsupported mission response. No tool was executed.");
 }
 
-function responseText(response: unknown): string {
-  const record = asRecord(response, "Theia language-model response");
-  if (typeof record.text === "string") return record.text;
-  if (typeof record.content === "string" && "parsed" in record) return record.content;
-  if ("parsed" in record) return JSON.stringify(record.parsed);
-  if (record.stream && typeof (record.stream as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] === "function") {
-    return "";
-  }
-  throw new Error("The selected Theia model returned no textual mission response.");
-}
-
 async function readResponse(response: unknown): Promise<unknown> {
   const record = asRecord(response, "Theia language-model response");
   if ("parsed" in record) return record.parsed;
