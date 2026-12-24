@@ -403,6 +403,39 @@ export class BreezyMissionsWidget extends Widget {
         }
     }
 
+    async viewTranscript(itemId) {
+        const item = this.items.find(candidate => candidate.id === itemId);
+        const workspaceUri = this.getWorkspaceUri();
+        if (!item?.runId || !workspaceUri) return;
+        try {
+            const messages = await this.runnerClient.listMissionTranscript(item.runId, workspaceUri);
+            if (this.getWorkspaceUri() !== workspaceUri) return;
+            const row = [...this.list.children].find(element => element.dataset.missionId === itemId);
+            if (!row) return;
+            const existing = row.querySelector('.breezy-mission-transcript');
+            if (existing) { existing.remove(); return; }
+            const details = document.createElement('details');
+            details.className = 'breezy-mission-transcript';
+            details.open = true;
+            const summary = document.createElement('summary');
+            summary.textContent = 'Conversation (' + messages.length + ' messages)';
+            const transcript = document.createElement('ol');
+            for (const message of messages) {
+                const entry = document.createElement('li');
+                const role = document.createElement('strong');
+                role.textContent = message.role + ': ';
+                const body = document.createElement('span');
+                body.textContent = message.content;
+                entry.append(role, body);
+                transcript.appendChild(entry);
+            }
+            details.append(summary, transcript);
+            row.appendChild(details);
+        } catch (error) {
+            this.status.textContent = error instanceof Error ? error.message : 'Could not load the mission transcript.';
+        }
+    }
+
     async verifyMission(itemId) {
         const item = this.items.find(candidate => candidate.id === itemId);
         const workspaceUri = this.getWorkspaceUri();
@@ -453,6 +486,7 @@ export class BreezyMissionsWidget extends Widget {
             const state = snapshot?.status ?? (item.status === 'done' ? 'completed' : 'not started');
             const row = document.createElement('article');
             row.className = 'breezy-mission-row';
+            row.dataset.missionId = item.id;
             const details = document.createElement('div');
             details.className = 'breezy-mission-details';
             const title = document.createElement('strong');
@@ -472,6 +506,7 @@ export class BreezyMissionsWidget extends Widget {
                 button.addEventListener('click', () => { void handler(item.id); });
                 actions.appendChild(button);
             };
+            if (item.runId) action('View transcript', id => this.viewTranscript(id), false);
             if (state === 'running') action('Cancel', id => this.cancelMission(id));
             else if (state === 'verifying') action('Mark reviewed', id => this.verifyMission(id));
             else if (['paused', 'waiting', 'replanning'].includes(state)) action('Resume', id => this.runMission(id));
