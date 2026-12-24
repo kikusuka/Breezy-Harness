@@ -97,6 +97,8 @@ export async function createRunner(workspacePath) {
       let manifest;
       try {
         const manifestPath = await resolveExisting("package.json");
+        const manifestInfo = await lstat(manifestPath);
+        if (!manifestInfo.isFile() || manifestInfo.size > MAX_FILE_BYTES) throw new Error("Invalid package manifest size.");
         manifest = JSON.parse(await readFile(manifestPath, "utf8"));
       } catch {
         throw new RunnerError("PACKAGE_SCRIPT_UNAVAILABLE", "A valid workspace package.json is required to run project scripts.");
