@@ -39,7 +39,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
     if (typeof value === "string" && value.length > 0) env[key] = value;
   }
   if (process.versions["electron"]) env.ELECTRON_RUN_AS_NODE = "1";
-  const host = new RunnerProcessHost({ workspaceRoot: root, runnerEntry, timeoutMs: 15000, env: Object.freeze(env) });
+  const host = new RunnerProcessHost({ workspaceRoot: root, runnerEntry, timeoutMs: 110000, env: Object.freeze(env) });
   const inFlight = new Set<Promise<unknown>>();
   const pendingApprovals = new Map<string, { request: { id: string; capability: string; resource: string }; resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout> }>();
   const missionLoops = new Map<string, MissionAgentLoop>();
