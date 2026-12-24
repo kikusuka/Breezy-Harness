@@ -350,8 +350,9 @@ export class BreezyMissionsWidget extends Widget {
         this.busyIds.add(itemId);
         this.render();
         try {
-            const now = new Date().toISOString();
             const completed = await this.runnerClient.reviewMission(item.runId, 'User reviewed the verified mission result.', workspaceUri);
+            const reviewEvidence = completed.evidence?.find(evidence => evidence.kind === 'review');
+            const now = reviewEvidence?.recordedAt || new Date().toISOString();
             await this.setRunSnapshot(completed, workspaceUri);
             await this.saveMissionPatch(item.id, { status: 'done' }, workspaceUri);
             if (item.providerId && item.modelId && item.taskKind) {
