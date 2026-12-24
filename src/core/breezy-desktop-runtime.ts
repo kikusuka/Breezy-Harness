@@ -104,7 +104,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       const adapter = createTheiaMissionModelAdapter({ model, sessionId: input.sessionId, createCancellationSource });
       const loop = new MissionAgentLoop({
         journal, coordinator: runCoordinator, model: adapter,
-        createId: () => input.runId,
+        createId: (() => { let first = true; return () => { if (first) { first = false; return input.runId; } return randomUUID(); }; })(),
         tools: {
           async execute(call, signal) {
             if (signal.aborted) throw new Error("Mission tool call was cancelled.");
