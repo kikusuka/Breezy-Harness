@@ -21,12 +21,13 @@ import { BreezyAgentsContribution } from './breezy-agents-contribution.js';
 import { BreezyListFilesTool, BreezyReadFileTool, BreezyWriteFileTool } from './breezy-runner-tools.js';
 import { BreezyRunnerClient, BreezyRunnerService, breezyRunnerPath } from '../common/breezy-runner-protocol.js';
 import { breezyPreferenceSchema } from './breezy-preferences.js';
-import './style/breezy-theme.css';
 import './style/breezy-workspace.css';
 import './style/breezy-missions.css';
 import './style/breezy-activity.css';
 import './style/breezy-home.css';
 import './style/breezy-agents.css';
+// Load the shared visual layer last so it consistently skins each widget.
+import './style/breezy-theme.css';
 
 export default new ContainerModule(bind => {
     bind(BreezyChatAgent).toSelf().inSingletonScope();
