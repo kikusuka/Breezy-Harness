@@ -37,6 +37,8 @@ export class BreezyMissionsWidget extends Widget {
         this.writeQueue = Promise.resolve();
         this.loadRevision = 0;
         this.busyIds = new Set();
+        this.handledApprovalIds = new Set();
+        this.unresolvedDispatches = [];
         this.id = BreezyMissionsWidget.ID;
         this.title.label = 'Missions';
         this.title.caption = 'Durable project missions';
@@ -149,8 +151,11 @@ export class BreezyMissionsWidget extends Widget {
                 const runs = await this.runnerClient.listMissions(workspaceUri);
                 if (revision !== this.loadRevision || this.getStoreUri()?.toString() !== uri.toString()) return;
                 this.runSnapshots = new Map(runs.map(run => [run.id, run]));
+                this.unresolvedDispatches = await this.runnerClient.listUnresolvedToolDispatches(workspaceUri).catch(() => []);
                 this.runtimeAvailable = true;
-                this.status.textContent = 'Missions and lifecycle states loaded from this project.';
+                this.status.textContent = this.unresolvedDispatches.length
+                    ? 'Recovered mission state. ' + this.unresolvedDispatches.length + ' tool dispatch(es) have uncertain outcomes; they will not be replayed automatically.'
+                    : 'Missions and lifecycle states loaded from this project.';
             } catch {
                 this.runSnapshots.clear();
                 this.runtimeAvailable = false;
@@ -292,6 +297,16 @@ export class BreezyMissionsWidget extends Widget {
         for (let attempt = 0; attempt < 180; attempt++) {
             await new Promise(resolve => setTimeout(resolve, 1000));
             if (this.getWorkspaceUri() !== workspaceUri) return;
+            const approvals = await this.runnerClient.listPendingApprovals(workspaceUri).catch(() => []);
+            for (const approval of approvals) {
+                if (this.handledApprovalIds.has(approval.id)) continue;
+                this.handledApprovalIds.add(approval.id);
+                const approved = window.confirm('Breezy permission request\n\nAllow this operation once?\nCapability: '
+                    + approval.capability + '\nResource: ' + approval.resource);
+                await this.runnerClient.resolveApproval(approval.id, approved, workspaceUri).catch(error => {
+                    this.status.textContent = error instanceof Error ? error.message : 'Could not record the approval decision.';
+                });
+            }
             const runs = await this.runnerClient.listMissions(workspaceUri);
             const snapshot = runs.find(run => run.id === runId);
             if (!snapshot) return;
