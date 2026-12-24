@@ -102,6 +102,23 @@ describe("MissionAgentLoop", () => {
     expect(order).toEqual(["dispatch"]);
     await loop.close();
   });
+  it("rejects duplicate tool call IDs before a second dispatch", async () => {
+    const execute = vi.fn(async () => "first result");
+    const loop = new MissionAgentLoop({
+      journal: createJournal(),
+      model: { next: async () => ({ kind: "tool_calls", calls: [
+        { id: "duplicate", name: "read_file", arguments: { path: "a.txt" } },
+        { id: "duplicate", name: "write_file", arguments: { path: "b.txt", content: "x" } },
+      ] }) },
+      tools: { execute },
+      verifier: { verify: async () => [] },
+      createId: () => "run-duplicate-call",
+    });
+    const handle = await loop.start({ id: "mission-duplicate-call", title: "Check IDs", objective: "Check tool IDs." });
+    expect((await handle.completion).status).toBe("failed");
+    expect(execute).toHaveBeenCalledOnce();
+    await loop.close();
+  });
   it("persists failed tool output in the recoverable transcript", async () => {
     const journal = createJournal();
     const loop = new MissionAgentLoop({
