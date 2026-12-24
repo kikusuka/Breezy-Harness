@@ -36,10 +36,20 @@ class BreezyRunnerServiceImpl {
         }
         return root;
     }
-    async execute(request, approved, expectedWorkspaceUri) {
+    async execute(request, expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
-        return runtime.execute({ ...request, approved: approved === true });
+        return runtime.execute(request);
+    }
+    async listPendingApprovals(expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.listPendingApprovals();
+    }
+    async resolveApproval(id, approved, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.resolveApproval(id, approved);
     }
     async getModelAdaptation(input, expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
