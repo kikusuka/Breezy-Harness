@@ -32,6 +32,8 @@ export interface MissionVerifier {
 }
 export interface MissionExecutionOptions {
   readonly journal: RunEventJournal;
+  /** Supply the application-owned coordinator when this loop shares a runtime. */
+  readonly coordinator?: DurableRunCoordinator;
   readonly model: MissionModel;
   readonly tools: MissionToolExecutor;
   readonly verifier: MissionVerifier;
@@ -67,6 +69,7 @@ function assertActive(signal: AbortSignal): void {
 /** Bounded model/tool/verification loop. Every tool call is delegated to the permission-enforcing executor. */
 export class MissionAgentLoop {
   private readonly coordinator: DurableRunCoordinator;
+  private readonly ownsCoordinator: boolean;
   private readonly journal: RunEventJournal;
   private readonly model: MissionModel;
   private readonly tools: MissionToolExecutor;
@@ -79,7 +82,8 @@ export class MissionAgentLoop {
 
   constructor(options: MissionExecutionOptions) {
     this.journal = options.journal;
-    this.coordinator = createDurableRunCoordinator(options.journal);
+    this.ownsCoordinator = options.coordinator === undefined;
+    this.coordinator = options.coordinator ?? createDurableRunCoordinator(options.journal);
     this.model = options.model;
     this.tools = options.tools;
     this.verifier = options.verifier;
@@ -156,7 +160,8 @@ export class MissionAgentLoop {
       active.resumeWaiter?.();
     }
     await Promise.allSettled([...this.active.values()].map(item => item.completion));
-    await this.coordinator.close();
+    // A shared runtime owns the coordinator and journal lifecycle.
+    if (this.ownsCoordinator) await this.coordinator.close();
   }
 
   private async execute(runId: string, active: ActiveMission): Promise<RunSnapshot> {
