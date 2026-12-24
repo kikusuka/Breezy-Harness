@@ -226,7 +226,7 @@ export class BreezyMissionsWidget extends Widget {
             }
             if (snapshot.status === 'planned' || snapshot.status === 'paused' || snapshot.status === 'waiting' || snapshot.status === 'replanning') {
                 snapshot = await this.runnerClient.transitionMission(runId, 'running', undefined, workspaceUri);
-                await this.setRunSnapshot(snapshot);
+                await this.setRunSnapshot(snapshot, workspaceUri);
             } else if (snapshot.status !== 'running') {
                 throw new Error('This mission cannot be resumed from its current state: ' + snapshot.status + '.');
             }
@@ -273,8 +273,8 @@ export class BreezyMissionsWidget extends Widget {
                 }
             }).catch(async error => {
                 try {
-                    const failed = await this.runnerClient.transitionMission(runId, 'failed');
-                    await this.setRunSnapshot(failed);
+                    const failed = await this.runnerClient.transitionMission(runId, 'failed', undefined, workspaceUri);
+                    await this.setRunSnapshot(failed, workspaceUri);
                 } catch { /* Preserve the original response failure in the status. */ }
                 this.status.textContent = error instanceof Error ? error.message : 'Mission response failed.';
             });
@@ -282,8 +282,8 @@ export class BreezyMissionsWidget extends Widget {
             try {
                 const current = runId ? this.runSnapshots.get(runId) : undefined;
                 if (current && ['created', 'planned', 'running', 'paused', 'waiting', 'replanning', 'verifying'].includes(current.status)) {
-                    const failed = await this.runnerClient.transitionMission(runId, 'failed');
-                    await this.setRunSnapshot(failed);
+                    const failed = await this.runnerClient.transitionMission(runId, 'failed', undefined, workspaceUri);
+                    await this.setRunSnapshot(failed, workspaceUri);
                 }
             } catch { /* Do not hide the operation error behind a secondary transition error. */ }
             this.status.textContent = error instanceof Error ? error.message : 'Could not start this mission.';
@@ -304,7 +304,7 @@ export class BreezyMissionsWidget extends Widget {
                 await this.chatService.cancelRequest(item.sessionId, item.requestId);
             }
             const snapshot = await this.runnerClient.transitionMission(item.runId, 'cancelled', undefined, workspaceUri);
-            await this.setRunSnapshot(snapshot);
+            await this.setRunSnapshot(snapshot, workspaceUri);
             this.status.textContent = 'Mission cancelled and its lifecycle event saved.';
         } catch (error) {
             this.status.textContent = error instanceof Error ? error.message : 'Could not cancel mission.';
