@@ -11,7 +11,7 @@ function cancellation() {
 
 describe("createTheiaMissionModelAdapter", () => {
   it("uses the exact selected Theia model and returns a structured final turn", async () => {
-    const request = vi.fn(async () => ({ text: JSON.stringify({ kind: "final", summary: "Inspected the project." }) }));
+    const request = vi.fn(async (_input: Parameters<TheiaLanguageModel["request"]>[0]) => ({ text: JSON.stringify({ kind: "final", summary: "Inspected the project." }) }));
     const adapter = createTheiaMissionModelAdapter({
       model: model(request),
       sessionId: "session-1",
