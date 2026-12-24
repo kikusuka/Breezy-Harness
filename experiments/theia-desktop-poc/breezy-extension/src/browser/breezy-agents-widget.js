@@ -58,7 +58,7 @@ export class BreezyAgentsWidget extends Widget {
         const emptyTitle = document.createElement('strong');
         emptyTitle.textContent = 'No mission agents running';
         const emptyText = document.createElement('p');
-        emptyText.textContent = 'The chat assistant is available, but durable mission execution is not connected yet. This roster shows separately managed worker agents; individual mission runs are listed in Missions.';
+        emptyText.textContent = 'The chat assistant is available. Individual mission runs are tracked in Missions; this panel lists separately managed worker agents.';
         rosterEmpty.append(emptyMark, emptyTitle, emptyText);
         this.roster.append(rosterTitle, rosterEmpty);
 
