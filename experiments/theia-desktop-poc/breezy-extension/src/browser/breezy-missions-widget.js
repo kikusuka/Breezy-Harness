@@ -144,7 +144,11 @@ export class BreezyMissionsWidget extends Widget {
             this.runSnapshots.clear();
             this.runDetails.clear();
             this.runTranscripts.clear();
+            this.approvals = [];
+            this.unresolvedDispatches = [];
             this.runtimeAvailable = false;
+            this.renderApprovals();
+            this.renderRecoveryActions();
             this.status.textContent = this.workspaceService.tryGetRoots().length
                 ? 'Open one local project folder to use its mission list.'
                 : 'Open a local project folder to create project missions.';
