@@ -14,10 +14,16 @@ class BreezyRunnerServiceImpl {
         this.workspaceServer = workspaceServer;
         this.runtimes = new Map();
     }
-    async getWorkspaceRoot() {
+    async getWorkspaceRoot(expectedWorkspaceUri) {
         const uriString = await this.workspaceServer.getMostRecentlyUsedWorkspace();
         if (!uriString) throw new Error("Open a local project folder before using Breezy workspace tools.");
+        if (typeof expectedWorkspaceUri !== "string" || !expectedWorkspaceUri.trim()) {
+            throw new Error("Breezy requests must be pinned to the workspace that initiated them.");
+        }
         const uri = new URI(uriString);
+        if (uri.toString() !== new URI(expectedWorkspaceUri).toString()) {
+            throw new Error("The active workspace changed while this Breezy operation was pending. Retry from the current project.");
+        }
         if (uri.scheme !== "file") throw new Error("Remote workspaces are not enabled for Breezy Runner yet.");
         const root = uri.path.fsPath();
         if (!(await lstat(root)).isDirectory()) {
@@ -25,38 +31,38 @@ class BreezyRunnerServiceImpl {
         }
         return root;
     }
-    async execute(request, approved) {
-        const root = await this.getWorkspaceRoot();
+    async execute(request, approved, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
         return runtime.execute({ ...request, approved: approved === true });
     }
-    async getModelAdaptation(input) {
-        const root = await this.getWorkspaceRoot();
+    async getModelAdaptation(input, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
         return runtime.getModelAdaptation(input);
     }
-    async createMission(id, options) {
-        const root = await this.getWorkspaceRoot();
+    async createMission(id, options, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
         return runtime.createMission(id, options);
     }
-    async transitionMission(id, nextStatus, options) {
-        const root = await this.getWorkspaceRoot();
+    async transitionMission(id, nextStatus, options, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
         return runtime.transitionMission(id, nextStatus, options);
     }
-    async listMissions() {
-        const root = await this.getWorkspaceRoot();
+    async listMissions(expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
         return runtime.listMissions();
     }
-    async listActivityEvents(limit) {
-        const root = await this.getWorkspaceRoot();
+    async listActivityEvents(limit, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
         return runtime.listActivityEvents(limit);
     }
-    async recordMissionReviewOutcome(runId, outcome) {
-        const root = await this.getWorkspaceRoot();
+    async recordMissionReviewOutcome(runId, outcome, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
         return runtime.recordMissionReviewOutcome(runId, outcome);
     }

@@ -220,7 +220,7 @@ export class BreezyAgentsWidget extends Widget {
                 taskKind: 'analysis',
                 complexity: 'medium',
                 requestedToolUse: true
-            });
+            }, roots[0].resource.toString());
             if (revision !== this.modelProfileRevision) return;
 
             this.runtimeBadge.textContent = 'Chat model ready';

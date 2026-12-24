@@ -17,7 +17,7 @@ class BreezyToolProvider {
    request.content=args.content;
    approved=window.confirm("Breezy permission request\n\nAllow this file write once?\n"+args.path);
   }
-  const result=await this.runner.execute(request,approved);
+  const result=await this.runner.execute(request,approved,roots[0].resource.toString());
   if(!result.ok)throw new Error(result.error?.message||"Runner operation failed.");
   return JSON.stringify(result.result);
  }
