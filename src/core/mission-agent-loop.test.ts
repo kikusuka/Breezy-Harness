@@ -96,6 +96,22 @@ describe("MissionAgentLoop", () => {
     expect(order).toEqual(["dispatch"]);
     await loop.close();
   });
+  it("reports a tool dispatch without a durable result as uncertain after restart", async () => {
+    const journal = createJournal();
+    await journal.append("mission.tool-dispatch-started", {
+      runId: "run-interrupted", callId: "call-interrupted", tool: "write_file",
+    });
+    const loop = new MissionAgentLoop({
+      journal,
+      model: { next: async () => ({ kind: "final", summary: "No replay should occur." }) },
+      tools: { execute: vi.fn(async () => "unexpected replay") },
+      verifier: { verify: async () => [] },
+    });
+    expect(loop.listUnresolvedToolDispatches()).toEqual([{
+      runId: "run-interrupted", callId: "call-interrupted", tool: "write_file",
+    }]);
+    await loop.close();
+  });
   it("rejects invalid mission input", async () => {
     const loop = setup({ next: async () => ({ kind: "final", summary: "ok" }) });
     await expect(loop.start({ id: "m", title: " ", objective: "x" })).rejects.toThrow(/Mission title/);
