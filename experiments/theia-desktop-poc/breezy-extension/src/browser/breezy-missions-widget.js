@@ -135,6 +135,7 @@ export class BreezyMissionsWidget extends Widget {
             this.items = [];
             this.runSnapshots.clear();
             this.runDetails.clear();
+            this.runTranscripts.clear();
             this.runtimeAvailable = false;
             this.status.textContent = this.workspaceService.tryGetRoots().length
                 ? 'Open one local project folder to use its mission list.'
@@ -155,6 +156,7 @@ export class BreezyMissionsWidget extends Widget {
                 if (revision !== this.loadRevision || this.getStoreUri()?.toString() !== uri.toString()) return;
                 this.runSnapshots = new Map(runs.map(run => [run.id, run]));
                 this.runDetails.clear();
+                this.runTranscripts.clear();
                 const detailRuns = runs.filter(run => ['verifying', 'waiting', 'failed', 'completed'].includes(run.status));
                 const details = await Promise.all(detailRuns.map(run => this.runnerClient.getMissionDetails(run.id, workspaceUri).catch(() => undefined)));
                 detailRuns.forEach((run, index) => { if (details[index]) this.runDetails.set(run.id, details[index]); });
