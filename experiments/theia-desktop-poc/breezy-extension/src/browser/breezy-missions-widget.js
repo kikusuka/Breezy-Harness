@@ -276,7 +276,7 @@ export class BreezyMissionsWidget extends Widget {
             const runs = await this.runnerClient.listMissions(workspaceUri);
             const snapshot = runs.find(run => run.id === started.runId);
             if (snapshot) await this.setRunSnapshot(snapshot, workspaceUri);
-            this.status.textContent = 'Core is running this mission with the exact selected model. Workspace writes and commands remain blocked until per-operation approval is connected.';
+            this.status.textContent = 'Core is running this mission with the exact selected model. Each workspace write or diagnostic command will request one-time approval.';
             void this.pollMission(runId, workspaceUri);
         } catch (error) {
             try {
