@@ -58,7 +58,7 @@ export class BreezyAgentsWidget extends Widget {
         const emptyTitle = document.createElement('strong');
         emptyTitle.textContent = 'No mission agents running';
         const emptyText = document.createElement('p');
-        emptyText.textContent = 'The chat assistant is available, but durable mission execution is not connected yet. This roster will show real runs only.';
+        emptyText.textContent = 'The chat assistant is available, but durable mission execution is not connected yet. This roster shows separately managed worker agents; individual mission runs are listed in Missions.';
         rosterEmpty.append(emptyMark, emptyTitle, emptyText);
         this.roster.append(rosterTitle, rosterEmpty);
 
@@ -230,7 +230,7 @@ export class BreezyAgentsWidget extends Widget {
             this.modelStrategy.textContent = adaptation.decomposition + ' decomposition · ' +
                 adaptation.toolStrategy + ' tools · ' + adaptation.verification + ' verification';
             this.modelDetails.textContent = adaptation.reliability.sampleCount +
-                ' independently verified task samples for this model and task type. ' +
+                ' verified or human-reviewed task samples for this model and task type. ' +
                 (adaptation.contextBudgetTokens
                     ? 'Context target: ' + adaptation.contextBudgetTokens.toLocaleString() + ' tokens. '
                     : 'Provider context limit not reported. ') +

@@ -68,8 +68,14 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
         outcomes: modelPerformance.getOutcomes(input.model.providerId, input.model.modelId, input.taskKind),
       });
     },
-    /** Call only after Core's independent verifier has classified the task outcome. */
-    recordVerifiedModelOutcome(outcome: ModelOutcomeRecord) {
+    /** Record calibration only after a completed run contains an explicit, durable review record. */
+    recordMissionReviewOutcome(runId: string, outcome: ModelOutcomeRecord) {
+      const run = runCoordinator.get(runId);
+      const review = run?.evidence.find(item => item.kind === "review");
+      if (!run || run.status !== "completed" || !review || review.recordedAt !== outcome.recordedAt
+        || outcome.succeeded !== true || outcome.verified !== true) {
+        throw new Error("Model calibration requires a completed mission with a matching explicit review record.");
+      }
       return modelPerformance.record(outcome);
     },
     listModelPerformance() {

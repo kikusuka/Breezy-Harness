@@ -308,7 +308,7 @@ export class BreezyMissionsWidget extends Widget {
             await this.saveMissionPatch(item.id, { status: 'done' });
             if (item.providerId && item.modelId && item.taskKind) {
                 try {
-                    await this.runnerClient.recordVerifiedModelOutcome({
+                    await this.runnerClient.recordMissionReviewOutcome(item.runId, {
                         id: globalThis.crypto.randomUUID(),
                         providerId: item.providerId,
                         modelId: item.modelId,

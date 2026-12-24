@@ -54,10 +54,10 @@ class BreezyRunnerServiceImpl {
         const runtime = await this.getRuntime(root);
         return runtime.listActivityEvents(limit);
     }
-    async recordVerifiedModelOutcome(outcome) {
+    async recordMissionReviewOutcome(runId, outcome) {
         const root = await this.getWorkspaceRoot();
         const runtime = await this.getRuntime(root);
-        return runtime.recordVerifiedModelOutcome(outcome);
+        return runtime.recordMissionReviewOutcome(runId, outcome);
     }
     async getRuntime(root) {
         const key = path.resolve(root);
