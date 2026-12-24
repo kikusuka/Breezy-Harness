@@ -20,6 +20,7 @@ export class BreezyMissionsWidget extends Widget {
         this.runnerClient = runnerClient;
         this.items = [];
         this.runSnapshots = new Map();
+        this.runtimeAvailable = false;
         this.writeQueue = Promise.resolve();
         this.loadRevision = 0;
         this.busyIds = new Set();
@@ -83,6 +84,7 @@ export class BreezyMissionsWidget extends Widget {
         if (!uri) {
             this.items = [];
             this.runSnapshots.clear();
+            this.runtimeAvailable = false;
             this.status.textContent = this.workspaceService.tryGetRoots().length
                 ? 'Open one local project folder to use its mission list.'
                 : 'Open a local project folder to create project missions.';
@@ -101,9 +103,11 @@ export class BreezyMissionsWidget extends Widget {
                 const runs = await this.runnerClient.listMissions();
                 if (revision !== this.loadRevision || this.getStoreUri()?.toString() !== uri.toString()) return;
                 this.runSnapshots = new Map(runs.map(run => [run.id, run]));
+                this.runtimeAvailable = true;
                 this.status.textContent = 'Missions and lifecycle states loaded from this project.';
             } catch {
                 this.runSnapshots.clear();
+                this.runtimeAvailable = false;
                 this.status.textContent = 'Mission records loaded. Durable run service is unavailable; execution controls are disabled.';
             }
         } catch (error) {
@@ -166,6 +170,10 @@ export class BreezyMissionsWidget extends Widget {
     async runMission(itemId) {
         const item = this.items.find(candidate => candidate.id === itemId);
         if (!item || this.busyIds.has(itemId)) return;
+        if (!this.runtimeAvailable) {
+            this.status.textContent = 'The durable mission service is unavailable for this workspace.';
+            return;
+        }
         this.busyIds.add(itemId);
         this.render();
         let runId = item.runId;
@@ -235,7 +243,7 @@ export class BreezyMissionsWidget extends Widget {
 
     async cancelMission(itemId) {
         const item = this.items.find(candidate => candidate.id === itemId);
-        if (!item || this.busyIds.has(itemId) || !item.runId) return;
+        if (!item || this.busyIds.has(itemId) || !item.runId || !this.runtimeAvailable) return;
         this.busyIds.add(itemId);
         this.render();
         try {
@@ -256,7 +264,7 @@ export class BreezyMissionsWidget extends Widget {
     async verifyMission(itemId) {
         const item = this.items.find(candidate => candidate.id === itemId);
         const snapshot = item?.runId ? this.runSnapshots.get(item.runId) : undefined;
-        if (!item || !snapshot || snapshot.status !== 'verifying' || this.busyIds.has(itemId)) return;
+        if (!item || !snapshot || snapshot.status !== 'verifying' || this.busyIds.has(itemId) || !this.runtimeAvailable) return;
         this.busyIds.add(itemId);
         this.render();
         try {
@@ -303,7 +311,7 @@ export class BreezyMissionsWidget extends Widget {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.textContent = label;
-                button.disabled = busy || disabled;
+                button.disabled = busy || disabled || !this.runtimeAvailable;
                 button.addEventListener('click', () => { void handler(item.id); });
                 actions.appendChild(button);
             };

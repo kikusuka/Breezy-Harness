@@ -28,3 +28,19 @@ test('rejects oversized UTF-8 data by bytes, not JavaScript character count', ()
 test('rejects invalid lists before writing', () => {
     assert.throws(() => serializeMissions([{ ...valid, id: '' }]), /invalid mission list/);
 });
+
+test('round-trips durable run and chat recovery references', () => {
+    const linked = {
+        ...valid,
+        runId: 'mission:run-1',
+        sessionId: 'chat-session-1',
+        requestId: 'chat-request-1'
+    };
+    assert.deepEqual(parseMissions(serializeMissions([linked])), [linked]);
+});
+
+test('rejects malformed recovery references', () => {
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, runId: '' }])), /invalid format/);
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, sessionId: 42 }])), /invalid format/);
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, requestId: {} }])), /invalid format/);
+});
