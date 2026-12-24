@@ -94,9 +94,11 @@ export function deriveModelAdaptation(input: AdaptationInput): ModelAdaptation {
   const decomposition = input.complexity === "high" || reliability.confidence === "insufficient" || lowReliability
     ? "required" : input.complexity === "medium" || !highReliability ? "recommended" : "minimal";
   const maxPlanningSteps = decomposition === "required" ? 12 : decomposition === "recommended" ? 8 : 4;
-  const supportsTools = input.model.capabilities?.includes("tools") ?? false;
-  const toolStrategy = !input.requestedToolUse || !supportsTools
-    ? "none" : reliability.confidence === "insufficient" || lowReliability ? "single-step" : "bounded";
+  const declaredToolSupport = input.model.capabilities?.includes("tools");
+  const toolStrategy = !input.requestedToolUse || declaredToolSupport === false
+    ? "none"
+    : reliability.confidence === "insufficient" || lowReliability || declaredToolSupport === undefined
+      ? "single-step" : "bounded";
   const maxConcurrentToolCalls = toolStrategy === "bounded" && highReliability ? 2 : toolStrategy === "none" ? 0 : 1;
   const verification = reliability.confidence === "established" && highReliability && input.complexity === "low"
     ? "standard" : "independent";

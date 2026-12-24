@@ -38,7 +38,12 @@ describe("model-adaptive harness policy", () => {
     expect(adaptation.maxConcurrentToolCalls).toBe(1);
     expect(adaptation.escalationAfterFailures).toBe(1);
   });
-  it("does not enable tools when the provider has not declared tool support", () => {
+  it("uses one-at-a-time tools when provider tool support is unknown", () => {
+    const adaptation = deriveModelAdaptation({ model: { providerId: "p", modelId: "m" }, taskKind: "research", complexity: "low", requestedToolUse: true });
+    expect(adaptation.toolStrategy).toBe("single-step");
+    expect(adaptation.maxConcurrentToolCalls).toBe(1);
+  });
+  it("does not enable tools when the provider explicitly declares no tool support", () => {
     const adaptation = deriveModelAdaptation({ model: { providerId: "p", modelId: "m", capabilities: [] }, taskKind: "research", complexity: "low", outcomes: strongHistory.map(item => ({ ...item, taskKind: "research" })), requestedToolUse: true });
     expect(adaptation.toolStrategy).toBe("none");
     expect(adaptation.maxConcurrentToolCalls).toBe(0);
