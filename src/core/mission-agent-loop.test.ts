@@ -26,7 +26,7 @@ describe("MissionAgentLoop", () => {
       .mockResolvedValueOnce({ kind: "tool_calls", calls: [{ id: "call-1", name: "read_file", arguments: { path: "README.md" } }] })
       .mockResolvedValueOnce({ kind: "final", summary: "The project README is understood." }) };
     const verify = vi.fn(async () => [{
-      id: "evidence-1", kind: "review" as const, summary: "Reviewed tool output and mission result.", recordedAt: new Date(Date.now() - 100).toISOString(),
+      id: "evidence-1", kind: "test" as const, summary: "Independent checks passed.", recordedAt: new Date(Date.now() - 100).toISOString(),
     }]);
     const loop = setup(model, { verify });
     const handle = await loop.start({ id: "mission-1", title: "Inspect project", objective: "Read README.md." });
