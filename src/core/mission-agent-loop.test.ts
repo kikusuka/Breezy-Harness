@@ -95,6 +95,10 @@ describe("MissionAgentLoop", () => {
     const events = journal.snapshot().map(event => event.type);
     expect(events.indexOf("mission.tool-dispatch-started")).toBeGreaterThan(-1);
     expect(events.indexOf("mission.tool-dispatch-started")).toBeLessThan(events.indexOf("mission.tool-result"));
+    const transcript = journal.snapshot().filter(event => event.type === "mission.message").map(event => (event.payload as { message: { role: string; content: string } }).message);
+    expect(transcript.map(message => message.role)).toEqual(["user", "assistant", "tool", "assistant"]);
+    expect(transcript[0].content).toBe("Write note.txt.");
+    expect(transcript[2].content).toBe("written");
     expect(order).toEqual(["dispatch"]);
     await loop.close();
   });
