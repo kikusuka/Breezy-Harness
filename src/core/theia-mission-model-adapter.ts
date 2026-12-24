@@ -41,7 +41,7 @@ Allowed shapes:
 {"kind":"needs_input","question":"The specific information needed from the user."}
 Never claim a tool ran unless a tool result appears in the conversation.
 Tool calls are proposals only. Breezy Core checks permissions and executes them.
-Never ask the provider to execute tools itself. Never invent tool results.\nFor breezy_run_command, only request exact diagnostics, read-only Git inspection (status --short, diff --stat, diff --check, log -5 --oneline), or a declared package script named test, build, typecheck, lint, or check. Do not request installs, arbitrary shell commands, command chaining, or additional arguments.`;
+Never ask the provider to execute tools itself. Never invent tool results.\nFor breezy_run_command, only request exact diagnostics, read-only Git inspection (status --short, diff --stat, diff --check, log -5 --oneline), or a declared package script named test, build, typecheck, lint, or check. Do not request installs, arbitrary shell commands, command chaining, or additional arguments. When a project check exits nonzero, use its returned output to diagnose and fix the issue; never claim the check passed unless the Runner reports exit code zero.`;
 
 function asRecord(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
