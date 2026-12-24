@@ -122,7 +122,19 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
             };
             const response = await gateway.execute(request);
             if (!response.ok) throw new Error(response.error?.message ?? "Runner operation failed.");
-            return JSON.stringify(response.result);
+            if (method === "write") {
+              const readback = await gateway.execute({ version: 1, id: randomUUID(), method: "read", path: request.path });
+              if (!readback.ok || (readback.result as { content?: unknown } | undefined)?.content !== args.content) {
+                throw new Error("Write verification failed: the saved file did not match the requested content.");
+              }
+              return JSON.stringify({ method, result: response.result, readbackVerified: true });
+            }
+            if (method === "run") {
+              const result = response.result as { exitCode?: unknown } | undefined;
+              if (result?.exitCode !== 0) throw new Error("The diagnostic command did not exit successfully.");
+              return JSON.stringify({ method, result, exitCodeVerified: true });
+            }
+            return JSON.stringify({ method, result: response.result, runtimeVerified: true });
           },
         },
         verifier: {
@@ -130,13 +142,16 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
             if (signal.aborted) throw new Error("Mission verification was cancelled.");
             const results = history.filter(message => message.role === "tool");
             const successful = results.filter(message => {
-              try { const value = JSON.parse(message.content) as unknown; return value !== null && typeof value === "object"; }
-              catch { return false; }
+              try {
+                const value = JSON.parse(message.content) as Record<string, unknown>;
+                return value !== null && typeof value === "object"
+                  && (value.runtimeVerified === true || value.readbackVerified === true || value.exitCodeVerified === true);
+              } catch { return false; }
             });
             if (successful.length === 0) return [];
             return [{
               id: randomUUID(), kind: "runtime",
-              summary: `${successful.length} successful Runner read operation(s) were independently returned by the workspace runtime. This verifies access, not the correctness of an unexecuted change.`,
+              summary: `${successful.length} Runner operation(s) returned independent runtime evidence; writes were read back and compared, commands required exit code 0, and reads/lists confirmed access.`,
               recordedAt: new Date().toISOString(),
             }];
           },
