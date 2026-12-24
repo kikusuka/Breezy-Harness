@@ -230,7 +230,6 @@ export class MissionAgentLoop {
         if (response.kind === "final") {
           const summary = text(response.summary, this.maxMessageChars, "Mission summary");
           active.history.push({ role: "assistant", content: summary });
-          await this.coordinator.transition(runId, "verifying");
           const evidence = await this.verifier.verify({
             mission: active.mission, summary, history: Object.freeze([...active.history]),
             signal: active.controller.signal,
