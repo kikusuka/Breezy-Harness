@@ -34,6 +34,21 @@ class BreezyRunnerServiceImpl {
         const runtime = await this.getRuntime(root);
         return runtime.getModelAdaptation(input);
     }
+    async createMission(id, options) {
+        const root = await this.getWorkspaceRoot();
+        const runtime = await this.getRuntime(root);
+        return runtime.createMission(id, options);
+    }
+    async transitionMission(id, nextStatus, options) {
+        const root = await this.getWorkspaceRoot();
+        const runtime = await this.getRuntime(root);
+        return runtime.transitionMission(id, nextStatus, options);
+    }
+    async listMissions() {
+        const root = await this.getWorkspaceRoot();
+        const runtime = await this.getRuntime(root);
+        return runtime.listMissions();
+    }
     async getRuntime(root) {
         const key = path.resolve(root);
         if (!this.runtimes.has(key)) {
