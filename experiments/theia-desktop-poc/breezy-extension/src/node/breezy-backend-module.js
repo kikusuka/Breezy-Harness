@@ -40,10 +40,10 @@ class BreezyRunnerServiceImpl {
         }
         return root;
     }
-    async execute(request, approved, expectedWorkspaceUri) {
+    async execute(request, expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
-        return runtime.execute({ ...request, approved: approved === true });
+        return runtime.execute(request);
     }
     async getModelAdaptation(input, expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
