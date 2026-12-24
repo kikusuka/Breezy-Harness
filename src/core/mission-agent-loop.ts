@@ -253,7 +253,16 @@ export class MissionAgentLoop {
           // Record intent before dispatch. If the process dies before mission.tool-result,
           // recovery must treat this operation as uncertain and must never replay it blindly.
           await this.append("mission.tool-dispatch-started", { runId, callId: id, tool: name });
-          const output = await this.tools.execute({ ...call, id, name }, active.controller.signal);
+          let output: string;
+          try {
+            output = await this.tools.execute({ ...call, id, name }, active.controller.signal);
+          } catch (error) {
+            await this.append("mission.tool-result", {
+              runId, callId: id, tool: name,
+              error: error instanceof Error ? error.message : "Tool execution failed before a result was returned.",
+            });
+            throw error;
+          }
           if (typeof output !== "string" || output.length > this.maxMessageChars) throw new Error("Tool output must be a string within the configured message limit.");
           assertActive(active.controller.signal);
           active.toolCalls++;
