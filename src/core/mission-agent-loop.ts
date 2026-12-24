@@ -269,9 +269,10 @@ export class MissionAgentLoop {
           try {
             output = await this.tools.execute({ ...call, id, name }, active.controller.signal);
           } catch (error) {
-            await this.append("mission.tool-result", {
-              runId, callId: id, tool: name,
-              error: error instanceof Error ? error.message : "Tool execution failed before a result was returned.",
+            const message = error instanceof Error ? error.message : "Tool execution failed before a result was returned.";
+            await this.append("mission.tool-result", { runId, callId: id, tool: name, error: message });
+            await this.append("mission.message", {
+              runId, message: { role: "tool", toolCallId: id, content: "Tool failed: " + message },
             });
             throw error;
           }
