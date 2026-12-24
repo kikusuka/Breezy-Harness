@@ -84,6 +84,33 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
     listMissions() {
       return runCoordinator.list();
     },
+    listActivityEvents(limit = 100) {
+      const boundedLimit = Number.isSafeInteger(limit) ? Math.max(1, Math.min(limit, 200)) : 100;
+      return journal.snapshot().slice(-boundedLimit).reverse().map(record => {
+        const payload = record.payload && typeof record.payload === "object" ? record.payload as Record<string, any> : {};
+        let summary: Record<string, unknown> = {};
+        if (record.type.startsWith("permission.")) {
+          const request = payload.request && typeof payload.request === "object" ? payload.request as Record<string, unknown> : {};
+          summary = {
+            ...(typeof request.capability === "string" ? { capability: request.capability } : {}),
+            ...(typeof request.resource === "string" ? { resource: request.resource } : {}),
+            ...(typeof payload.status === "string" ? { status: payload.status } : {}),
+            ...(typeof payload.reason === "string" ? { reason: payload.reason } : {}),
+          };
+        } else if (record.type === "run.created") {
+          const snapshot = payload.snapshot && typeof payload.snapshot === "object" ? payload.snapshot as Record<string, unknown> : {};
+          summary = { runId: snapshot.id, status: snapshot.status };
+        } else if (record.type === "run.transitioned") {
+          summary = { runId: payload.runId, status: payload.nextStatus };
+        } else if (record.type === "model.outcome.recorded") {
+          summary = {
+            providerId: payload.providerId, modelId: payload.modelId, taskKind: payload.taskKind,
+            succeeded: payload.succeeded, verified: payload.verified,
+          };
+        }
+        return { sequence: record.sequence, at: record.at, type: record.type, payload: summary };
+      });
+    },
     async dispose() {
       try {
         await host.stop();
