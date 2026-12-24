@@ -41,7 +41,7 @@ On application restart, runs left in `running`, `waiting`, or `replanning` are m
 
 ## Workspace boundary
 
-Every renderer-to-Core operation carries the URI of the workspace that initiated it. The backend compares that URI with the active Theia workspace before resolving a project runtime. A workspace switch causes an in-flight chat request to be cancelled; a late RPC from the old project is rejected rather than redirected to the newly active project.
+Every renderer-to-Core operation carries the URI of the workspace that initiated it. The backend compares that URI with the active Theia workspace before resolving a project runtime. A workspace switch requests a pause for running or waiting missions; the loop stops before its next tool dispatch, while an already-approved operation may finish. A late RPC from the old project is rejected rather than redirected to the newly active project.
 
 The activity view receives sanitized event summaries from Core. It does not read or expose raw Runner request content.
 
