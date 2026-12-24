@@ -22,7 +22,12 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
   const auditRoot = path.join(os.homedir(), ".breezy-harness", "projects", projectId);
   const journal = await createEventJournal(auditRoot);
   // One-time approvals are never restored as grants after a crash or restart.
-  await denyUnresolvedApprovalsOnStartup(journal);
+  try {
+    await denyUnresolvedApprovalsOnStartup(journal);
+  } catch (error) {
+    await journal.close().catch(() => undefined);
+    throw error;
+  }
   const modelPerformance = createModelPerformanceTracker(journal);
   const runCoordinator = createDurableRunCoordinator(journal);
   // A process restart must not leave an old run falsely marked as actively running.
