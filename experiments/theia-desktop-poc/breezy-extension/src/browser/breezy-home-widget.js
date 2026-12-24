@@ -155,7 +155,7 @@ export class BreezyHomeWidget extends Widget {
         const missionUri = root.resolve('.breezy').resolve('missions.json');
         const [missionResult, activityResult] = await Promise.allSettled([
             this.fileService.exists(missionUri).then(exists => exists ? this.fileService.read(missionUri) : undefined),
-            this.runnerClient.listActivityEvents(200)
+            this.runnerClient.listActivityEvents(200, root.toString())
         ]);
         if (revision !== this.refreshRevision || this.workspaceService.tryGetRoots()[0]?.resource.toString() !== root.toString()) return;
 

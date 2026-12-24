@@ -62,7 +62,7 @@ export class BreezyActivityWidget extends Widget {
         }
         this.refreshButton.disabled = true;
         try {
-            const records = await this.runnerClient.listActivityEvents(MAX_VISIBLE_EVENTS);
+            const records = await this.runnerClient.listActivityEvents(MAX_VISIBLE_EVENTS, roots[0].resource.toString());
             if (revision !== this.loadRevision || this.workspaceService.tryGetRoots()[0]?.resource.toString() !== roots[0].resource.toString()) return;
             this.status.textContent = records.length + ' recent journal event(s)' +
                 (records.length === MAX_VISIBLE_EVENTS ? ' · latest 200 shown' : '');
