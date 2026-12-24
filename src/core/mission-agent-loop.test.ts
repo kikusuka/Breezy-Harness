@@ -30,7 +30,8 @@ describe("MissionAgentLoop", () => {
     }]);
     const loop = setup(model, { verify });
     const handle = await loop.start({ id: "mission-1", title: "Inspect project", objective: "Read README.md." });
-    expect((await handle.completion).status).toBe("completed");
+    expect((await handle.completion).status).toBe("verifying");
+    expect((await loop.review(handle.runId)).status).toBe("completed");
     expect(verify).toHaveBeenCalledOnce();
     await loop.close();
   });
@@ -89,7 +90,8 @@ describe("MissionAgentLoop", () => {
       maxTurns: 2,
     });
     const handle = await loop.start({ id: "mission-intent", title: "Write note", objective: "Write note.txt." });
-    expect((await handle.completion).status).toBe("completed");
+    expect((await handle.completion).status).toBe("verifying");
+    expect((await loop.review(handle.runId)).status).toBe("completed");
     const events = journal.snapshot().map(event => event.type);
     expect(events.indexOf("mission.tool-dispatch-started")).toBeGreaterThan(-1);
     expect(events.indexOf("mission.tool-dispatch-started")).toBeLessThan(events.indexOf("mission.tool-result"));
