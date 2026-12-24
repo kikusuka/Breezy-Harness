@@ -270,9 +270,11 @@ export class BreezyMissionsWidget extends Widget {
             }, workspaceUri);
             this.chatService.setActiveSession(activeSession.id, { focus: true });
             const started = await this.runnerClient.startMission({
-                runId, missionId: item.id, title: item.title, objective: item.title,
+                runId, missionId: item.id, title: item.title,
+                objective: [item.title, item.recoveryNotes ? 'Recovery context: ' + item.recoveryNotes : ''].filter(Boolean).join('\n\n'),
                 modelId: selectedModel.id, sessionId: activeSession.id
             }, workspaceUri);
+            if (item.recoveryNotes) await this.saveMissionPatch(item.id, { recoveryNotes: undefined }, workspaceUri);
             const runs = await this.runnerClient.listMissions(workspaceUri);
             const snapshot = runs.find(run => run.id === started.runId);
             if (snapshot) await this.setRunSnapshot(snapshot, workspaceUri);
@@ -321,6 +323,37 @@ export class BreezyMissionsWidget extends Widget {
             }
         }
         this.status.textContent = 'Mission is still running. Its durable state remains available in this project.';
+    }
+
+    async reconcileMission(itemId) {
+        const item = this.items.find(candidate => candidate.id === itemId);
+        const workspaceUri = this.getWorkspaceUri();
+        if (!item?.runId || !workspaceUri || this.busyIds.has(itemId)) return;
+        const pending = this.unresolvedDispatches.filter(dispatch => dispatch.runId === item.runId);
+        if (!pending.length) return;
+        this.busyIds.add(itemId);
+        this.render();
+        try {
+            const notes = [];
+            for (const dispatch of pending) {
+                const applied = window.confirm('An operation was interrupted (' + dispatch.tool + ').\n\nInspect the workspace first. Did this operation already take effect?\n\nOK = Yes. Cancel = No.');
+                await this.runnerClient.reconcileToolDispatch(
+                    item.runId, dispatch.callId, applied ? 'applied' : 'not_applied', workspaceUri
+                );
+                notes.push(applied
+                    ? 'Interrupted ' + dispatch.tool + ' operation was confirmed applied. Inspect current state and do not repeat it blindly.'
+                    : 'Interrupted ' + dispatch.tool + ' operation was confirmed not applied. Reconsider it only after checking current state.');
+            }
+            const combined = [item.recoveryNotes, ...notes].filter(Boolean).join('\n');
+            await this.saveMissionPatch(item.id, { recoveryNotes: combined }, workspaceUri);
+            this.unresolvedDispatches = await this.runnerClient.listUnresolvedToolDispatches(workspaceUri);
+            this.status.textContent = 'Recovery decision saved. The next attempt will receive this context and inspect the current workspace before acting.';
+        } catch (error) {
+            this.status.textContent = error instanceof Error ? error.message : 'Could not reconcile the interrupted operation.';
+        } finally {
+            this.busyIds.delete(itemId);
+            this.render();
+        }
     }
 
     async answerMission(itemId) {
@@ -430,7 +463,7 @@ export class BreezyMissionsWidget extends Widget {
             else if (state === 'verifying') action('Mark reviewed', id => this.verifyMission(id));
             else if (state === 'paused') {
                 const uncertain = this.unresolvedDispatches.some(dispatch => dispatch.runId === item.runId);
-                action(uncertain ? 'Recovery required' : 'Start new attempt', id => this.runMission(id), uncertain);
+                action(uncertain ? 'Reconcile' : 'Start new attempt', id => uncertain ? this.reconcileMission(id) : this.runMission(id));
             } else if (state === 'waiting') action('Answer', id => this.answerMission(id));
             else if (state === 'replanning') action('Inspect', id => this.load(), true);
             else if (state !== 'completed') action(state === 'failed' || state === 'cancelled' ? 'Run again' : 'Start', id => this.runMission(id));
