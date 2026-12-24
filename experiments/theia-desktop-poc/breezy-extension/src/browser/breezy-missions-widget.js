@@ -39,7 +39,7 @@ export class BreezyMissionsWidget extends Widget {
         this.writeQueue = Promise.resolve();
         this.loadRevision = 0;
         this.busyIds = new Set();
-        this.handledApprovalIds = new Set();
+        this.approvals = [];
         this.unresolvedDispatches = [];
         this.id = BreezyMissionsWidget.ID;
         this.title.label = 'Missions';
@@ -79,6 +79,9 @@ export class BreezyMissionsWidget extends Widget {
         this.status.className = 'breezy-missions-status';
         this.status.setAttribute('role', 'status');
         this.content.appendChild(this.status);
+        this.approvalSection = document.createElement('section');
+        this.approvalSection.className = 'breezy-mission-approvals';
+        this.content.appendChild(this.approvalSection);
         this.list = document.createElement('div');
         this.list.className = 'breezy-missions-list';
         this.content.appendChild(this.list);
@@ -86,6 +89,8 @@ export class BreezyMissionsWidget extends Widget {
 
         this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => { void this.handleWorkspaceChange(); });
         this.disposed.connect(() => this.workspaceListener.dispose());
+        this.approvalPoll = setInterval(() => { void this.refreshApprovals(); }, 1500);
+        this.disposed.connect(() => clearInterval(this.approvalPoll));
         void this.load();
     }
 
@@ -306,20 +311,60 @@ export class BreezyMissionsWidget extends Widget {
         }
     }
 
+    async refreshApprovals() {
+        const workspaceUri = this.getWorkspaceUri();
+        if (!workspaceUri || !this.runtimeAvailable) {
+            this.approvals = [];
+            this.renderApprovals();
+            return;
+        }
+        try {
+            this.approvals = await this.runnerClient.listPendingApprovals(workspaceUri);
+            if (this.getWorkspaceUri() === workspaceUri) this.renderApprovals();
+        } catch { /* Core times out and denies unanswered approvals. */ }
+    }
+
+    async resolveApproval(id, approved) {
+        const workspaceUri = this.getWorkspaceUri();
+        if (!workspaceUri) return;
+        try {
+            await this.runnerClient.resolveApproval(id, approved, workspaceUri);
+            await this.refreshApprovals();
+            this.status.textContent = approved ? 'Operation approved once.' : 'Operation denied.';
+        } catch (error) {
+            this.status.textContent = error instanceof Error ? error.message : 'Could not resolve approval.';
+        }
+    }
+
+    renderApprovals() {
+        this.approvalSection.replaceChildren();
+        if (!this.approvals.length) return;
+        const heading = document.createElement('h3');
+        heading.textContent = 'Approval requests';
+        this.approvalSection.appendChild(heading);
+        for (const request of this.approvals) {
+            const row = document.createElement('article');
+            row.className = 'breezy-mission-approval';
+            const description = document.createElement('p');
+            description.textContent = request.capability + ': ' + request.resource;
+            const approve = document.createElement('button');
+            approve.type = 'button';
+            approve.textContent = 'Approve once';
+            approve.addEventListener('click', () => { void this.resolveApproval(request.id, true); });
+            const deny = document.createElement('button');
+            deny.type = 'button';
+            deny.textContent = 'Deny';
+            deny.addEventListener('click', () => { void this.resolveApproval(request.id, false); });
+            row.append(description, approve, deny);
+            this.approvalSection.appendChild(row);
+        }
+    }
+
     async pollMission(runId, workspaceUri) {
         for (let attempt = 0; attempt < 180; attempt++) {
             await new Promise(resolve => setTimeout(resolve, 1000));
             if (this.getWorkspaceUri() !== workspaceUri) return;
-            const approvals = await this.runnerClient.listPendingApprovals(workspaceUri).catch(() => []);
-            for (const approval of approvals) {
-                if (this.handledApprovalIds.has(approval.id)) continue;
-                this.handledApprovalIds.add(approval.id);
-                const approved = window.confirm('Breezy permission request\n\nAllow this operation once?\nCapability: '
-                    + approval.capability + '\nResource: ' + approval.resource);
-                await this.runnerClient.resolveApproval(approval.id, approved, workspaceUri).catch(error => {
-                    this.status.textContent = error instanceof Error ? error.message : 'Could not record the approval decision.';
-                });
-            }
+            await this.refreshApprovals();
             const runs = await this.runnerClient.listMissions(workspaceUri);
             this.unresolvedDispatches = await this.runnerClient.listUnresolvedToolDispatches(workspaceUri).catch(() => this.unresolvedDispatches);
             const snapshot = runs.find(run => run.id === runId);
