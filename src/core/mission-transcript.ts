@@ -17,7 +17,20 @@ export function readMissionTranscript(
 ): readonly MissionTranscriptMessage[] {
   if (typeof runId !== "string" || !runId.trim()) throw new Error("A mission run ID is required.");
   const messages: MissionTranscriptMessage[] = [];
+  const seenToolCalls = new Set<string>();
   for (const record of records) {
+    if (record.type === "mission.tool-dispatch.result" && record.payload && typeof record.payload === "object") {
+      const payload = record.payload as { runId?: unknown; callId?: unknown; output?: unknown };
+      if (payload.runId !== runId) continue;
+      if (typeof payload.callId !== "string" || !payload.callId.trim() || typeof payload.output !== "string") {
+        throw new Error(`Invalid tool result at journal sequence ${record.sequence}.`);
+      }
+      if (!seenToolCalls.has(payload.callId)) {
+        messages.push(Object.freeze({ role: "tool", toolCallId: payload.callId, content: payload.output }));
+        seenToolCalls.add(payload.callId);
+      }
+      continue;
+    }
     if (record.type !== "mission.message" || !record.payload || typeof record.payload !== "object") continue;
     const payload = record.payload as { runId?: unknown; message?: unknown };
     if (payload.runId !== runId || !payload.message || typeof payload.message !== "object") continue;
@@ -28,6 +41,8 @@ export function readMissionTranscript(
     if (message.role === "tool" && (typeof message.toolCallId !== "string" || !message.toolCallId.trim())) {
       throw new Error(`Tool transcript message is missing its call ID at journal sequence ${record.sequence}.`);
     }
+    if (message.role === "tool" && seenToolCalls.has(message.toolCallId as string)) continue;
+    if (message.role === "tool") seenToolCalls.add(message.toolCallId as string);
     messages.push(Object.freeze({
       role: message.role as MissionTranscriptMessage["role"],
       content: message.content,
