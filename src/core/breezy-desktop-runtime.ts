@@ -87,6 +87,18 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
     transitionMission(id: string, nextStatus: RunStatus, options?: TransitionOptions) {
       return runCoordinator.transition(id, nextStatus, options);
     },
+    completeMissionReview(id: string, review: { id: string; kind: "review"; summary: string; recordedAt: string }) {
+      const current = runCoordinator.get(id);
+      if (!current || current.status !== "verifying") {
+        throw new Error("Only a mission awaiting review can be completed.");
+      }
+      if (!review || review.kind !== "review" || typeof review.id !== "string" || !review.id.trim()
+        || typeof review.summary !== "string" || !review.summary.trim()
+        || typeof review.recordedAt !== "string" || Number.isNaN(Date.parse(review.recordedAt))) {
+        throw new Error("Mission completion requires a valid explicit user review record.");
+      }
+      return runCoordinator.transition(id, "completed", { at: review.recordedAt, evidence: [review] });
+    },
     listMissions() {
       return runCoordinator.list();
     },
