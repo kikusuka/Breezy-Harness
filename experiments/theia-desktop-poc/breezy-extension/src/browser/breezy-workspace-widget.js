@@ -118,7 +118,7 @@ export class BreezyWorkspaceWidget extends Widget {
 
         this.settingsNote = document.createElement('p');
         this.settingsNote.className = 'breezy-workspace-settings-note';
-        this.settingsNote.textContent = 'Developer Mode reveals more controls. It never bypasses approvals or changes execution permissions.';
+        this.settingsNote.textContent = 'V1 executes against one local project folder and one mission model at a time. Multi-repository and multi-agent selections are saved preferences, not active execution features yet. Developer Mode never bypasses approvals.';
         this.settings.appendChild(this.settingsNote);
         this.settingsError = document.createElement('p');
         this.settingsError.className = 'breezy-workspace-settings-error';
