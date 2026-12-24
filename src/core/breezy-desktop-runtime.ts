@@ -150,8 +150,9 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
             }
             if (method === "run") {
               const result = response.result as { exitCode?: unknown } | undefined;
-              if (result?.exitCode !== 0) throw new Error("The diagnostic command did not exit successfully.");
-              return JSON.stringify({ method, result, exitCodeVerified: true });
+              // Preserve failing command output for the model to diagnose. Only exit code 0
+              // contributes independent verification evidence.
+              return JSON.stringify({ method, result, exitCodeVerified: result?.exitCode === 0 });
             }
             return JSON.stringify({ method, result: response.result, runtimeVerified: true });
           },
