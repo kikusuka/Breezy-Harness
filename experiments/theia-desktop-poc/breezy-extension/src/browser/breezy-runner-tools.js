@@ -5,7 +5,8 @@ import { BreezyRunnerService } from "../common/breezy-runner-protocol.js";
 function parse(raw){const v=JSON.parse(raw);if(!v||typeof v!=="object"||Array.isArray(v))throw new Error("Tool arguments must be a JSON object.");return v;}
 class BreezyToolProvider {
  constructor(workspace,runner){this.workspace=workspace;this.runner=runner;}
- async invoke(method,raw){
+ async invoke(method,raw,context){
+  if(context?.cancellationToken?.isCancellationRequested)throw new Error("Breezy tool call was cancelled because its chat request is no longer active.");
   const args=parse(raw),roots=this.workspace.tryGetRoots();
   if(roots.length!==1||roots[0].resource.scheme!=="file")throw new Error("Breezy execution currently requires exactly one local workspace folder. Multi-root and remote workspaces are not enabled yet.");
   const request={method};
@@ -17,13 +18,14 @@ class BreezyToolProvider {
    request.content=args.content;
    approved=window.confirm("Breezy permission request\n\nAllow this file write once?\n"+args.path);
   }
-  const result=await this.runner.execute(request,approved);
+  if(context?.cancellationToken?.isCancellationRequested)throw new Error("Breezy tool call was cancelled before dispatch.");
+  const result=await this.runner.execute(request,approved,roots[0].resource.toString());
   if(!result.ok)throw new Error(result.error?.message||"Runner operation failed.");
   return JSON.stringify(result.result);
  }
 }
-export class BreezyListFilesTool extends BreezyToolProvider {getTool(){return {id:"breezy_list_files",name:"breezy_list_files",description:"List files in the active Breezy workspace.",providerName:"Breezy",parameters:{type:"object",properties:{path:{type:"string",description:"Workspace-relative directory; use . for the root."}}},handler:raw=>this.invoke("list",raw)};}}
-export class BreezyReadFileTool extends BreezyToolProvider {getTool(){return {id:"breezy_read_file",name:"breezy_read_file",description:"Read a UTF-8 file from the active Breezy workspace.",providerName:"Breezy",parameters:{type:"object",properties:{path:{type:"string"}},required:["path"]},handler:raw=>this.invoke("read",raw)};}}
-export class BreezyWriteFileTool extends BreezyToolProvider {getTool(){return {id:"breezy_write_file",name:"breezy_write_file",description:"Write a UTF-8 file in the active Breezy workspace. Requires explicit one-operation approval.",providerName:"Breezy",confirmAlwaysAllow:"Workspace writes must be reviewed and approved individually.",parameters:{type:"object",properties:{path:{type:"string"},content:{type:"string"}},required:["path","content"]},handler:raw=>this.invoke("write",raw)};}}
+export class BreezyListFilesTool extends BreezyToolProvider {getTool(){return {id:"breezy_list_files",name:"breezy_list_files",description:"List files in the active Breezy workspace.",providerName:"Breezy",parameters:{type:"object",properties:{path:{type:"string",description:"Workspace-relative directory; use . for the root."}}},handler:(raw,context)=>this.invoke("list",raw,context)};}}
+export class BreezyReadFileTool extends BreezyToolProvider {getTool(){return {id:"breezy_read_file",name:"breezy_read_file",description:"Read a UTF-8 file from the active Breezy workspace.",providerName:"Breezy",parameters:{type:"object",properties:{path:{type:"string"}},required:["path"]},handler:(raw,context)=>this.invoke("read",raw,context)};}}
+export class BreezyWriteFileTool extends BreezyToolProvider {getTool(){return {id:"breezy_write_file",name:"breezy_write_file",description:"Write a UTF-8 file in the active Breezy workspace. Requires explicit one-operation approval.",providerName:"Breezy",confirmAlwaysAllow:"Workspace writes must be reviewed and approved individually.",parameters:{type:"object",properties:{path:{type:"string"},content:{type:"string"}},required:["path","content"]},handler:(raw,context)=>this.invoke("write",raw,context)};}}
 for(const C of [BreezyListFilesTool,BreezyReadFileTool,BreezyWriteFileTool]){injectable()(C);inject(WorkspaceService)(C,undefined,0);inject(BreezyRunnerService)(C,undefined,1);}
 export {ToolProvider,bindToolProvider};

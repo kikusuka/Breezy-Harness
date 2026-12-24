@@ -3,6 +3,7 @@ import { Widget } from '@theia/core/lib/browser';
 import { CommandRegistry } from '@theia/core/lib/common';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
+import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
 
 function readMissionSummary(value) {
     const parsed = JSON.parse(value);
@@ -12,19 +13,15 @@ function readMissionSummary(value) {
     return { total: parsed.length, open, done };
 }
 
-function readEventCount(value) {
-    if (typeof value !== 'string' || value.length > 4 * 1024 * 1024) throw new Error('Activity journal exceeds the reader limit.');
-    return value.split('\n').filter(line => line.trim()).length;
-}
-
 export class BreezyHomeWidget extends Widget {
     static ID = 'breezy.home';
 
-    constructor(workspaceService, fileService, commandRegistry) {
+    constructor(workspaceService, fileService, commandRegistry, runnerClient) {
         super();
         this.workspaceService = workspaceService;
         this.fileService = fileService;
         this.commandRegistry = commandRegistry;
+        this.runnerClient = runnerClient;
         this.id = BreezyHomeWidget.ID;
         this.title.label = 'Home';
         this.title.caption = 'Breezy workspace overview';
@@ -156,10 +153,9 @@ export class BreezyHomeWidget extends Widget {
 
         const root = roots[0].resource;
         const missionUri = root.resolve('.breezy').resolve('missions.json');
-        const journalUri = root.resolve('.breezy').resolve('runtime').resolve('events.jsonl');
-        const [missionResult, journalResult] = await Promise.allSettled([
+        const [missionResult, activityResult] = await Promise.allSettled([
             this.fileService.exists(missionUri).then(exists => exists ? this.fileService.read(missionUri) : undefined),
-            this.fileService.exists(journalUri).then(exists => exists ? this.fileService.read(journalUri) : undefined)
+            this.runnerClient.listActivityEvents(200, root.toString())
         ]);
         if (revision !== this.refreshRevision || this.workspaceService.tryGetRoots()[0]?.resource.toString() !== root.toString()) return;
 
@@ -176,22 +172,17 @@ export class BreezyHomeWidget extends Widget {
             this.renderMetric('Missions', '0', 'No mission list yet');
         }
 
-        if (journalResult.status === 'fulfilled' && journalResult.value) {
-            try {
-                this.renderMetric('Activity', String(readEventCount(journalResult.value.value)), 'Recorded journal entries');
-            } catch {
-                this.renderMetric('Activity', '!', 'Journal needs attention');
-            }
-        } else if (journalResult.status === 'rejected') {
-            this.renderMetric('Activity', '!', 'Could not read activity journal');
+        if (activityResult.status === 'fulfilled') {
+            this.renderMetric('Activity', String(activityResult.value.length), 'Recent Core journal entries');
         } else {
-            this.renderMetric('Activity', '0', 'No recorded activity yet');
+            this.renderMetric('Activity', '!', 'Could not read Core journal');
         }
-        this.status.textContent = 'Summaries reflect files currently stored in this project. No agent activity is inferred.';
+        this.status.textContent = 'Mission counts come from project records; activity counts come from the Core journal.';
     }
 }
 
 inject(WorkspaceService)(BreezyHomeWidget, undefined, 0);
 inject(FileService)(BreezyHomeWidget, undefined, 1);
 inject(CommandRegistry)(BreezyHomeWidget, undefined, 2);
+inject(BreezyRunnerClient)(BreezyHomeWidget, undefined, 3);
 injectable()(BreezyHomeWidget);

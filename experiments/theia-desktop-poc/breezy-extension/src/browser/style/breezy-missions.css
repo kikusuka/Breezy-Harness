@@ -11,3 +11,14 @@
 .breezy-mission-row { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border: 1px solid var(--theia-panel-border); border-radius: 9px; background: var(--theia-sideBar-background); overflow-wrap: anywhere; }
 .breezy-mission-row input { margin-top: 3px; accent-color: var(--theia-focusBorder); }
 .breezy-mission-row .is-done { color: var(--theia-descriptionForeground); text-decoration: line-through; }
+
+.breezy-mission-row { justify-content: space-between; align-items: center; gap: 14px; }
+.breezy-mission-details { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+.breezy-mission-details strong { color: var(--theia-ui-font-color1); font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+.breezy-mission-state { color: var(--theia-descriptionForeground); font-size: 10px; text-transform: capitalize; }
+.breezy-mission-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.breezy-mission-actions button { min-height: 30px; padding: 5px 9px; border: 1px solid var(--theia-panel-border); border-radius: 7px; color: var(--theia-ui-font-color1); background: var(--theia-editor-background); font-size: 10px; font-weight: 600; cursor: pointer; }
+.breezy-mission-actions button:hover:not(:disabled) { border-color: var(--theia-focusBorder); background: var(--theia-list-hoverBackground); }
+.breezy-mission-actions button:disabled { opacity: .55; cursor: wait; }
+.breezy-mission-actions button:focus-visible { outline: 2px solid var(--theia-focusBorder); outline-offset: 2px; }
+@media (max-width: 520px) { .breezy-mission-row { flex-direction: column; align-items: stretch; } .breezy-mission-actions { justify-content: flex-start; } }
