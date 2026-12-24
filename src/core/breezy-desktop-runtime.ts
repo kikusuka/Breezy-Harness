@@ -40,7 +40,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
   }
   if (process.versions["electron"]) env.ELECTRON_RUN_AS_NODE = "1";
   const host = new RunnerProcessHost({ workspaceRoot: root, runnerEntry, timeoutMs: 15000, env: Object.freeze(env) });
-  const requestApprovalById = new Map<string, boolean>();
+  const inFlight = new Set<Promise<unknown>>();
   const pendingApprovals = new Map<string, { request: { id: string; capability: string; resource: string }; resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout> }>();
   const missionLoops = new Map<string, MissionAgentLoop>();
   const gateway = createPermissionEnforcedRunnerGateway({
@@ -53,7 +53,6 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       { id: "process-execute-approval", capability: "process.execute", resource: "*", effect: "require-approval", scope: "project", projectId },
     ],
     requestApproval: async request => {
-      if (requestApprovalById.has(request.id)) return requestApprovalById.get(request.id) === true;
       return new Promise<boolean>(resolve => {
         const timer = setTimeout(() => {
           pendingApprovals.delete(request.id);
@@ -68,19 +67,20 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
   });
 
   return Object.freeze({
-    async execute(input: { method: RunnerRequest["method"]; path?: string; content?: string; command?: string; args?: string[]; approved?: boolean }) {
+    async execute(input: { method: RunnerRequest["method"]; path?: string; content?: string; command?: string; args?: string[] }) {
       const id = randomUUID();
-      requestApprovalById.set(id, input.approved === true);
+      const operation = gateway.execute({
+        version: 1, id, method: input.method,
+        ...(input.path !== undefined ? { path: input.path } : {}),
+        ...(input.content !== undefined ? { content: input.content } : {}),
+        ...(input.command !== undefined ? { command: input.command } : {}),
+        ...(input.args !== undefined ? { args: input.args } : {}),
+      });
+      inFlight.add(operation);
       try {
-        return await gateway.execute({
-          version: 1, id, method: input.method,
-          ...(input.path !== undefined ? { path: input.path } : {}),
-          ...(input.content !== undefined ? { content: input.content } : {}),
-          ...(input.command !== undefined ? { command: input.command } : {}),
-          ...(input.args !== undefined ? { args: input.args } : {}),
-        });
+        return await operation;
       } finally {
-        requestApprovalById.delete(id);
+        inFlight.delete(operation);
       }
     },
     listPendingApprovals() {
@@ -303,6 +303,12 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       try {
         await Promise.allSettled([...missionLoops.values()].map(loop => loop.close()));
         missionLoops.clear();
+        for (const [id, pending] of pendingApprovals) {
+          pendingApprovals.delete(id);
+          clearTimeout(pending.timer);
+          pending.resolve(false);
+        }
+        await Promise.allSettled([...inFlight]);
         await host.stop();
       } finally {
         await runCoordinator.close();
