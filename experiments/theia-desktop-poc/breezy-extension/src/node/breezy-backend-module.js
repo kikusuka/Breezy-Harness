@@ -5,6 +5,7 @@ import { WorkspaceServer } from "@theia/workspace/lib/common";
 import { BreezyRunnerService, breezyRunnerPath } from "../common/breezy-runner-protocol.js";
 import { createBreezyDesktopRuntime } from "./breezy-desktop-runtime.js";
 import { createRequire } from "node:module";
+import { resolveRunnerEntryPath } from "./runner-entry-path.mjs";
 import path from "node:path";
 import { lstat } from "node:fs/promises";
 
@@ -64,13 +65,7 @@ class BreezyRunnerServiceImpl {
         if (!this.runtimes.has(key)) {
             const require = createRequire(import.meta.url);
             const packageJsonPath = require.resolve("@breezy-harness/theia-extension/package.json");
-            // Runner is explicitly unpacked from app.asar so the child Node process can read it.
-            const asarSegment = `${path.sep}app.asar${path.sep}`;
-            const unpackedPackageJsonPath = packageJsonPath.includes(asarSegment)
-                ? packageJsonPath.replace(asarSegment, `${path.sep}app.asar.unpacked${path.sep}`)
-                : packageJsonPath;
-            const extensionRoot = path.dirname(unpackedPackageJsonPath);
-            const entry = path.join(extensionRoot, "src", "node", "runner.mjs");
+            const entry = resolveRunnerEntryPath(packageJsonPath);
             this.runtimes.set(key, createBreezyDesktopRuntime(key, entry));
         }
         return this.runtimes.get(key);
