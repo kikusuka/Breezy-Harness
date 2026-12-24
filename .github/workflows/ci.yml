@@ -2,7 +2,7 @@ name: Build # Validates the V1 completion branch as well as main
 
 on:
   push:
-    branches: ["main", "feat/**", "work/v1-completion"]
+    branches: ["main", "feat/**", "work/v1-completion", "work/v1-integrated-candidate"]
   pull_request:
 
 jobs:
