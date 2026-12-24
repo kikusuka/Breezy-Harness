@@ -33,9 +33,11 @@ Model self-reports and unreviewed responses are not calibration evidence. If the
 
 Mission definitions and chat/session recovery references live in the project-local `.breezy/missions.json`. Lifecycle snapshots and permission decisions live in the project-specific hash-chained journal under the user's Breezy data directory.
 
-Starting a mission creates a durable run, transitions it through planned/running, and sends the task to the actual `@Breezy` chat agent. When the response finishes, the run enters `verifying`; it is not silently marked complete. The user reviews the changes and explicitly confirms completion. Cancellation is routed to the chat request and recorded in Core.
+Starting a mission creates a durable run and hands it to Core's bounded `MissionAgentLoop`. The backend resolves the exact model ID selected in the Theia session; unavailable models fail closed rather than silently falling back. Model tool proposals return to Core as data. Core enforces turn/tool limits and routes every workspace operation through the permission-enforcing Runner gateway.
 
-On application restart, any run left in `running` is moved to `paused`. The Missions view can restore the saved chat session and resume from the current workspace state.
+Workspace writes and diagnostic commands create a durable approval request and wait for a one-operation user decision. Writes are read back and compared with the requested content; diagnostic commands require exit code 0. File reads and directory listings record successful runtime evidence. The mission enters `verifying` only when the independent runtime verifier has evidence. The user must inspect the result and explicitly review it before Core records `completed`. A mission that asks for input pauses in `waiting` until the user answers. Cancellation aborts the model request and any pending approval.
+
+On application restart, runs left in `running`, `waiting`, or `replanning` are moved to `paused`. Dispatch intents without a matching result are shown as uncertain and are never replayed automatically. The current V1 does not restore the in-memory model transcript: the user must reconcile any uncertain side effect and start a new attempt when safe.
 
 ## Workspace boundary
 
@@ -48,5 +50,6 @@ The activity view receives sanitized event summaries from Core. It does not read
 - Task classification and complexity estimation are heuristic, not a learned classifier.
 - Context budgeting is advisory; hard context compaction/pruning remains future work.
 - Theia 1.78 does not provide a universal explicit tool-capability flag for every provider/model. Unknown support is therefore treated conservatively.
-- Calibration currently uses explicit human review evidence. Automated test/build/runtime verification adapters can add stronger evidence later.
-- Runner remains a restricted child-process prototype, not an OS-level sandbox.
+- Runtime evidence proves that a Runner operation succeeded; it does not prove semantic correctness of the overall task. User review remains mandatory.
+- Mission transcript/history is not reconstructed after a desktop restart. Uncertain tool dispatches require manual reconciliation; no automatic replay is attempted.
+- Runner remains a restricted child-process prototype, not an OS-level sandbox. Commands are limited to the exact `node --version` and `git --version` diagnostics; arbitrary shell execution is not enabled.
