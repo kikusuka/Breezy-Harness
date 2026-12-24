@@ -33,7 +33,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
   }
   if (process.versions["electron"]) env.ELECTRON_RUN_AS_NODE = "1";
   const host = new RunnerProcessHost({ workspaceRoot: root, runnerEntry, timeoutMs: 15000, env: Object.freeze(env) });
-  const requestApprovalById = new Map<string, boolean>();
+  const pendingApprovals = new Map<string, { request: { id: string; capability: string; resource: string; projectId: string }; resolve: (approved: boolean) => void; expiresAt: string; timer: ReturnType<typeof setTimeout> }>();
   const gateway = createPermissionEnforcedRunnerGateway({
     transport: createRunnerProcessTransport(host),
     journal,
@@ -43,24 +43,49 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       { id: "workspace-write-approval", capability: "workspace.write", resource: "*", effect: "require-approval", scope: "project", projectId },
       { id: "process-execute-approval", capability: "process.execute", resource: "*", effect: "require-approval", scope: "project", projectId },
     ],
-    requestApproval: async request => requestApprovalById.get(request.id) === true,
+    requestApproval: async request => new Promise<boolean>(resolve => {
+      const expiresAt = new Date(Date.now() + 120_000).toISOString();
+      const timer = setTimeout(() => {
+        const pending = pendingApprovals.get(request.id);
+        if (!pending) return;
+        pendingApprovals.delete(request.id);
+        void journal.append("permission.approval-resolved", { requestId: request.id, approved: false, reason: "Approval timed out; denied by default." })
+          .catch(() => undefined).finally(() => resolve(false));
+      }, 120_000);
+      pendingApprovals.set(request.id, { request: { id: request.id, capability: request.capability, resource: request.resource, projectId: request.projectId }, resolve, expiresAt, timer });
+      void journal.append("permission.approval-pending", { requestId: request.id, capability: request.capability, resource: request.resource, projectId: request.projectId, expiresAt })
+        .catch(() => { clearTimeout(timer); pendingApprovals.delete(request.id); resolve(false); });
+    }),
   });
 
   return Object.freeze({
-    async execute(input: { method: RunnerRequest["method"]; path?: string; content?: string; command?: string; args?: string[]; approved?: boolean }) {
+    async execute(input: { method: RunnerRequest["method"]; path?: string; content?: string; command?: string; args?: string[] }) {
       const id = randomUUID();
-      requestApprovalById.set(id, input.approved === true);
-      try {
-        return await gateway.execute({
+      return gateway.execute({
           version: 1, id, method: input.method,
           ...(input.path !== undefined ? { path: input.path } : {}),
           ...(input.content !== undefined ? { content: input.content } : {}),
           ...(input.command !== undefined ? { command: input.command } : {}),
           ...(input.args !== undefined ? { args: input.args } : {}),
-        });
-      } finally {
-        requestApprovalById.delete(id);
+      });
+    },
+    listPendingApprovals() {
+      return [...pendingApprovals.values()].map(({ request, expiresAt }) => ({ ...request, expiresAt }));
+    },
+    async resolveApproval(id: string, approved: boolean) {
+      if (typeof id !== "string" || !id.trim() || typeof approved !== "boolean") throw new Error("Approval resolution requires an ID and an explicit decision.");
+      const pending = pendingApprovals.get(id);
+      if (!pending) throw new Error("This approval is no longer pending or has expired.");
+      clearTimeout(pending.timer);
+      pendingApprovals.delete(id);
+      try {
+        await journal.append("permission.approval-resolved", { requestId: id, approved, reason: approved ? "User approved once." : "User denied." });
+      } catch {
+        pending.resolve(false);
+        throw new Error("Approval decision could not be durably recorded; operation was denied.");
       }
+      pending.resolve(approved);
+      return { id, status: approved ? "approved" : "denied" };
     },
     getModelAdaptation(input: Omit<AdaptationInput, "outcomes">): ModelAdaptation {
       return deriveModelAdaptation({
