@@ -30,6 +30,7 @@ export class BreezyMissionsWidget extends Widget {
         this.languageModelRegistry = languageModelRegistry;
         this.items = [];
         this.runSnapshots = new Map();
+        this.runDetails = new Map();
         this.runtimeAvailable = false;
         this.currentWorkspaceUri = undefined;
         this.pausedRunIds = new Set();
@@ -132,6 +133,7 @@ export class BreezyMissionsWidget extends Widget {
         if (!uri || !workspaceUri) {
             this.items = [];
             this.runSnapshots.clear();
+            this.runDetails.clear();
             this.runtimeAvailable = false;
             this.status.textContent = this.workspaceService.tryGetRoots().length
                 ? 'Open one local project folder to use its mission list.'
@@ -151,6 +153,10 @@ export class BreezyMissionsWidget extends Widget {
                 const runs = await this.runnerClient.listMissions(workspaceUri);
                 if (revision !== this.loadRevision || this.getStoreUri()?.toString() !== uri.toString()) return;
                 this.runSnapshots = new Map(runs.map(run => [run.id, run]));
+                this.runDetails.clear();
+                const detailRuns = runs.filter(run => ['verifying', 'waiting', 'failed', 'completed'].includes(run.status));
+                const details = await Promise.all(detailRuns.map(run => this.runnerClient.getMissionDetails(run.id, workspaceUri).catch(() => undefined)));
+                detailRuns.forEach((run, index) => { if (details[index]) this.runDetails.set(run.id, details[index]); });
                 this.unresolvedDispatches = await this.runnerClient.listUnresolvedToolDispatches(workspaceUri).catch(() => []);
                 this.runtimeAvailable = true;
                 this.status.textContent = this.unresolvedDispatches.length
@@ -313,6 +319,8 @@ export class BreezyMissionsWidget extends Widget {
             this.unresolvedDispatches = await this.runnerClient.listUnresolvedToolDispatches(workspaceUri).catch(() => this.unresolvedDispatches);
             const snapshot = runs.find(run => run.id === runId);
             if (!snapshot) return;
+            const details = await this.runnerClient.getMissionDetails(runId, workspaceUri).catch(() => undefined);
+            if (details) this.runDetails.set(runId, details);
             this.runSnapshots.set(runId, snapshot);
             this.render();
             if (['verifying', 'completed', 'failed', 'cancelled', 'paused'].includes(snapshot.status)) {
@@ -360,7 +368,8 @@ export class BreezyMissionsWidget extends Widget {
         const item = this.items.find(candidate => candidate.id === itemId);
         const workspaceUri = this.getWorkspaceUri();
         if (!item?.runId || !workspaceUri || this.busyIds.has(itemId)) return;
-        const answer = window.prompt('Breezy needs your input to continue this mission:');
+        const question = this.runDetails.get(item.runId)?.question;
+        const answer = window.prompt(question || 'Breezy needs your input to continue this mission:');
         if (answer === null || !answer.trim()) return;
         this.busyIds.add(itemId);
         this.render();
@@ -448,6 +457,14 @@ export class BreezyMissionsWidget extends Widget {
             stateLabel.className = 'breezy-mission-state';
             stateLabel.textContent = state;
             details.append(title, stateLabel);
+            const runDetails = item.runId ? this.runDetails.get(item.runId) : undefined;
+            const detailText = runDetails?.summary || runDetails?.question || runDetails?.error;
+            if (detailText) {
+                const summary = document.createElement('p');
+                summary.className = 'breezy-mission-summary';
+                summary.textContent = detailText;
+                details.appendChild(summary);
+            }
             const actions = document.createElement('div');
             actions.className = 'breezy-mission-actions';
             const busy = this.busyIds.has(item.id);
