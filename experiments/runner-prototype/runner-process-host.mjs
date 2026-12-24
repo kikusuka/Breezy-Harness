@@ -43,7 +43,9 @@ export class RunnerProcessHost {
     if (this.closed) throw new Error("Runner host is closed.");
     if (this.pending.size >= MAX_PENDING) throw new Error("Runner request queue is full.");
     if (!request || typeof request !== "object" || Array.isArray(request)) throw new Error("Runner request must be an object.");
-    const id = String(++this.nextId);
+    const id = request.id === undefined ? String(++this.nextId) : request.id;
+    if (typeof id !== "string" || !id.trim()) throw new Error("Runner request ID must be a non-empty string.");
+    if (this.pending.has(id)) throw new Error("Runner request ID is already in flight.");
     const line = Buffer.from(JSON.stringify({ ...request, version: 1, id }) + "\n", "utf8");
     if (line.length > MAX_LINE) throw new Error("Runner request exceeds 1 MiB.");
     return await new Promise((resolve, reject) => {
