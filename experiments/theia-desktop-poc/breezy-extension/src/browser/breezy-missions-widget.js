@@ -103,7 +103,7 @@ export class BreezyMissionsWidget extends Widget {
         if (previousWorkspaceUri && previousWorkspaceUri !== nextWorkspaceUri) {
             for (const item of this.items) {
                 const snapshot = item.runId ? this.runSnapshots.get(item.runId) : undefined;
-                if (snapshot?.status === 'running') {
+                if (snapshot?.status === 'running' || snapshot?.status === 'waiting') {
                     await this.pauseMissionForWorkspaceChange(item, previousWorkspaceUri);
                 }
             }
@@ -115,7 +115,7 @@ export class BreezyMissionsWidget extends Widget {
         if (!item.runId || this.pausedRunIds.has(item.runId)) return;
         this.pausedRunIds.add(item.runId);
         try {
-            await this.runnerClient.transitionMission(item.runId, 'paused', undefined, workspaceUri);
+            await this.runnerClient.pauseMission(item.runId, workspaceUri);
         } catch {
             this.pausedRunIds.delete(item.runId);
             // A process restart also recovers any durable run left in running state.
