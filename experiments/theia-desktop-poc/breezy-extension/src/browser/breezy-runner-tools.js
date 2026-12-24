@@ -8,7 +8,7 @@ class BreezyToolProvider {
  async invoke(method,raw){
   const args=parse(raw),roots=this.workspace.tryGetRoots();
   if(roots.length!==1||roots[0].resource.scheme!=="file")throw new Error("Breezy execution currently requires exactly one local workspace folder. Multi-root and remote workspaces are not enabled yet.");
-  const root=roots[0].resource.path.fsPath(),request={method};
+  const request={method};
   if(method!=="list"&&typeof args.path!=="string")throw new Error("A project-relative path is required.");
   if(typeof args.path==="string")request.path=args.path;
   let approved=false;
@@ -17,7 +17,7 @@ class BreezyToolProvider {
    request.content=args.content;
    approved=window.confirm("Breezy permission request\n\nAllow this file write once?\n"+args.path);
   }
-  const result=await this.runner.execute(root,request,approved);
+  const result=await this.runner.execute(request,approved);
   if(!result.ok)throw new Error(result.error?.message||"Runner operation failed.");
   return JSON.stringify(result.result);
  }
