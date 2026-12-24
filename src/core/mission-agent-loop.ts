@@ -56,6 +56,7 @@ interface ActiveMission {
   redirect?: string;
   userInput?: string;
   toolCalls: number;
+  readonly seenToolCallIds: Set<string>;
 }
 function text(value: unknown, max: number, label: string): string {
   if (typeof value !== "string" || !value.trim()) throw new Error(`${label} must be a non-empty string.`);
@@ -132,7 +133,7 @@ export class MissionAgentLoop {
     const active: ActiveMission = {
       mission: normalized, controller: new AbortController(),
       history: [{ role: "user", content: normalized.objective }],
-      paused: false, toolCalls: 0, completion: Promise.resolve(this.coordinator.get(runId)!),
+      paused: false, toolCalls: 0, seenToolCallIds: new Set(), completion: Promise.resolve(this.coordinator.get(runId)!),
     };
     this.active.set(runId, active);
     active.completion = this.execute(runId, active);
@@ -261,6 +262,8 @@ export class MissionAgentLoop {
           await this.checkpoint(runId, active);
           assertActive(active.controller.signal);
           const id = text(call.id, 128, "Tool call ID");
+          if (active.seenToolCallIds.has(id)) throw new Error("Mission tool call IDs must be unique.");
+          active.seenToolCallIds.add(id);
           const name = text(call.name, 128, "Tool name");
           // Record intent before dispatch. If the process dies before mission.tool-result,
           // recovery must treat this operation as uncertain and must never replay it blindly.
