@@ -1,0 +1,2227 @@
+### Breezy Harness — Complete Project Summary & Product Blueprint
+
+Consolidated project vision, product requirements, interface direction, technical architecture, agent behaviour, research findings, development roadmap and outstanding decisions · 24 December 2026
+
+Let's bring everything together properly. This is the current blueprint for Breezy Harness: what we're building, why we're building it, how it should work, what it should look like, and how we should engineer it.
+
+I'll distinguish between decisions we've already established, recommendations based on our research, and things that still need experiments. I don't want a proposal accidentally becoming a supposed engineering fact.
+
+### 1\. What exactly is Breezy Harness?
+
+![Minimal Agent Desktop UI – Code with AI Agents by Lukas Horak for PLATFORM on Dribbble](https://images.openai.com/static-rsc-4/MytI3R7TA1ybG9zVJTYKYK_kZNZgbjac11ca3YG44ZCtF1eM8g65RFTDccIDZdLsfa08uTUT0vr65gmW9f91eH_m8LJnzzZFCfGG6_Sb1wpeUf9dFe2SP74iA9PkthYxBrHMHHErrwcx2ms1UAVZ-MjX593KYYd1Rt0-g14XCl69z8M5vIUCWAoIDPdqKAqZ?purpose=fullsize)
+
+### Breezy Harness
+
+An open-source development harness by Breezy.
+
+A customizable desktop development workspace where humans and AI agents work together on real software projects.
+
+Breezy Harness is not simply:
+
+* Another AI chatbot.
+
+* Another VS Code clone with a chat panel.
+
+* A terminal wrapper around Claude Code.
+
+* A multi-agent framework with a graphical interface.
+
+* An IDE that happens to have AI autocomplete.
+
+The idea is to build a complete environment in which AI agents can understand a project, plan work, use tools, write and test code, coordinate with other agents, recover from interruptions, and continue working over long periods.
+
+The human remains in control of the workspace, but doesn't have to supervise every tiny action.
+
+### The central philosophy
+
+There are three equally important goals.
+
+1\. Adaptive intelligence
+
+Make models more capable through good context, tools, planning, memory, execution and verification.
+
+This includes smaller local models, weaker hosted models and powerful frontier models. We should not optimize exclusively for weak models.
+
+2\. Maximum autonomy
+
+An agent should be able to take on substantial work and execute it independently for extended periods.
+
+It should be able to:
+
+* Understand the objective.
+
+* Develop a plan.
+
+* Break work into tasks.
+
+* Delegate where useful.
+
+* Execute and test.
+
+* Recognize failures.
+
+* Replan when necessary.
+
+* Continue after interruptions.
+
+* Present verified results.
+
+3\. Human-agent collaboration
+
+The user must be able to intervene naturally.
+
+They should be able to:
+
+* Change requirements during execution.
+
+* Edit files while agents work.
+
+* Interrupt or redirect an agent.
+
+* Inspect what agents are doing.
+
+* Take over a task.
+
+* Approve or reject important operations.
+
+* Change models, tools and permissions.
+
+The underlying principle:
+
+> The developer owns the workspace. Agents become capable collaborators inside it.
+
+### What should make Breezy different?
+
+The important differentiator isn't simply having more agents.
+
+It is combining:
+
+* A genuinely useful IDE.
+
+* A genuinely useful chat workspace.
+
+* Long-running agent execution.
+
+* Adaptive orchestration.
+
+* Durable task and execution state.
+
+* Recovery after interruption.
+
+* Transparent project activity.
+
+* Customizable permissions and autonomy.
+
+* A clean, approachable interface.
+
+A strong model should be excellent in Breezy. A weaker model should also benefit from the harness around it.
+
+### 2\. Product experience: what users should actually see
+
+This is where your Freebuff observation matters.
+
+You described Freebuff as surprisingly cool and simple, despite not being the best interface around. I think that's an important design reference.
+
+The lesson isn't that Breezy should look exactly like Freebuff. It's that a sophisticated application doesn't need to constantly advertise its sophistication.
+
+Breezy should look like normal, mature desktop software. Its engineering can be extraordinary without its interface being overwhelming.
+
+### The design direction
+
+![How to use One Dark theme and Fira Code font for IDEs | Swift Discovery](https://images.openai.com/static-rsc-4/9B9Sjtttll7o5JoAIizJw01oJRGDx_8vHSvbdt-8leJDNXZ-3cdYNCh4zJFQQIdxWgfXDGR4_JmdPvWs0UOD42GHNy9saFmr8QAcK7pbOqEKY7pgW1owr_sUKj8u_uIcjO8oVGOLkOYIdZZZsooZGg3O_-4QqmljPo9M5icgmGJHHpNQjrQ1u8egV3qENIaG?purpose=fullsize)
+
+Calm and familiar
+
+A recognizable desktop workspace, not an AI-themed dashboard.
+
+![Atomic Chat Reviews in 2026](https://images.openai.com/static-rsc-4/IVTVC_3af4dNTPmuoEhHfNQLE7xuhASwBjcGhW92eRuTMcLDnuDI3c-LqMKavohc8rXeLmAcSBB7mOmeaZkMD6LAftHp6n5wz06r_tFn7dqCntyUYEHFIKzjY5SYJbqK8wpRyzMhnGT3y2mCrRWCHYXXmxiNwWXIg6qrBG5Z2YBhSMD0UASOwPt316HPYnJD?purpose=fullsize)
+
+Simple interactions
+
+Clear actions, clean conversations and useful information hierarchy.
+
+![Void Editor Is Shaping Up Well: Is it Ready to Take on Cursor and Copilot?](https://images.openai.com/static-rsc-4/lmrDyD5IrYKn3nbm1ErcDbLcMDgj9jIopzambXAF0of8UNlKVVgpKYVZxze45860t64hNEsv5YzCrvXmhcjvs_3jDsElw9L_1qIANDGBv-l5NX4MJO5xw7CKR-wC8LM4b3mxDTSVNxI2p3bxnj8mjmm5cdgMms79x6ZmdV9WhGUnk3VfcpWXvSaJXPGyZNsX?purpose=fullsize)
+
+Practical workspace
+
+Files, code, terminal and agent activity are first-class elements.
+
+![Paul Ccari — Design Engineer](https://images.openai.com/static-rsc-4/ohXzSaoprTCYX1JUpX5fAR4CaA-eUpybQTUzKeOngNuUyctG3BexOurGb9nk6UbIam0xbvnBSDl0hx9UUV7cG_LMgS2DdbE5zrUYNoiX7RPjZicwvGnhumvGsS6HqTiDI19oP28ywuuRFVrGfIchwaXyi9nDp72MWRG1HC2Ty-dnHgunb-zeN4luqniiy8OX?purpose=fullsize)
+
+Organized controls
+
+Advanced capabilities are available without crowding everyday workflows.
+
+### Visual principles
+
+| Element             | Direction                                           |
+| ------------------- | --------------------------------------------------- |
+| Overall appearance  | Clean, modern, mature                               |
+| Theme               | Dark-first, with a good light theme                 |
+| Colours             | Cool, fresh, restrained; avoid depressing dark blue |
+| Accent              | One consistent Breezy accent colour                 |
+| Typography          | Readable, neutral, professional                     |
+| Icons               | Consistent official icon set                        |
+| Navigation          | Compact, understandable                             |
+| Cards               | Only when they add real value                       |
+| Borders             | Subtle, functional                                  |
+| Animations          | Restrained and purposeful                           |
+| Information density | Comfortable, not wasteful                           |
+| Responsive design   | Adapt to desktop, laptop and smaller screens        |
+
+No unnecessary gradients, excessive glowing borders, decorative AI imagery, emoji-filled navigation, or giant empty panels.
+
+The UI should not look like an AI-generated template.
+
+### 3\. The main application structure
+
+There are two equally important experiences:
+
+* IDE
+
+* Chat
+
+They should be separate first-class workspace views, but users should also be able to place them together.
+
+This is a core requirement we've already agreed on.
+
+![Amazon Kiro AI IDE Released in Preview Download it Now! - Virtualization Howto](https://images.openai.com/static-rsc-4/b7ztxVrnEkVqX-Y5zhe5dBWSxt1MsIJ4rbpfjQ-3Qem7yeLCYZW2o5S4fWLtPutjHhlYeDxrsvTG-N0QK7U18COBMjVzib6K_xmthI106gB2qY6QYhFsoZfuJgy5Z4xr7xG3hYAAeRWa_sqVWMkHQwFhxvwNPmqFpc-wndyAMegXLJzBbTAoqR-xGS7_S20u?purpose=fullsize)
+
+### A. Main navigation
+
+My recommended starting navigation:
+
+Breezy
+
+Concept
+
+Home
+
+IDE
+
+Chat
+
+Tasks
+
+Activity
+
+Projects
+
+Settings
+
+Help
+
+Illustrative navigation structure, not a finished UI design.
+
+The sidebar should be collapsible.
+
+A project switcher should make it easy to move between projects. The user shouldn't have to navigate through a complicated project-management interface just to open a folder.
+
+Some sections may be combined or contextual rather than permanent sidebar items. We should test this with actual workflows before locking the navigation.
+
+### B. Home
+
+Home should be a useful starting point, not a marketing dashboard.
+
+It should contain:
+
+* Recent projects.
+
+* Recent conversations.
+
+* Active and paused tasks.
+
+* Recent activity.
+
+* A way to open or create a project.
+
+* A quick prompt to start working.
+
+It should answer three questions:
+
+* What was I working on?
+
+* What are my agents doing?
+
+* Where can I continue?
+
+Avoid fake statistics, meaningless productivity charts and artificial status indicators.
+
+### C. IDE
+
+![VSCode Redesign Concept by Marc McDougall on Dribbble](https://images.openai.com/static-rsc-4/6GuKGDMIPIFi2hlj0coWPyF5bb0d_U27E-M8vANAs3sXHa2wsmV9j6tdqLDHCTym_UHOJg4oN8GjbT8LIxNFNT8q2T521jWlm1ZaePxHo0XCocHdiF_ffxKhUOTrMhf2MzD_g5UmdHgIVlgDpD4OnejGpdwmSwutozx4UGHG09r8JRECC53Z36HqEHECgKXF?purpose=fullsize)
+
+The IDE should be a real development environment.
+
+Core features:
+
+* File explorer.
+
+* Editor tabs.
+
+* Syntax highlighting.
+
+* Search across project.
+
+* Terminal.
+
+* Git integration.
+
+* Diff and change review.
+
+* Agent-generated edits.
+
+* File navigation.
+
+* Project-level workspace management.
+
+We should use an existing IDE foundation rather than spend months reinventing an editor.
+
+Theia is our leading candidate, subject to a working proof of concept.
+
+### IDE layout
+
+A reasonable default:
+
+* Left: project/file explorer.
+
+* Centre: editor.
+
+* Bottom: terminal and diagnostics.
+
+* Right: optional Chat or Agent Activity panel.
+
+But these should not be permanent, immovable regions.
+
+Users should be able to resize, hide, move and dock panels.
+
+### D. Chat
+
+![“Claude Code” for Non-Coders - by Eleanor Berger](https://images.openai.com/static-rsc-4/Vw2SFGTn33b6SP3YURXzwpPXCCJySZxJR6c7NlyO3il-Y7ktFR2V7QPm7OhJQ-5VHnAzoaJfzb45gcCMl8gNV1xi_8tC03TQ5kb06HkE7oRayJcbLPKugeCxFELyTTtAlMdickzBZEldd5h3AVrjOmGmLJ4qGITWNbcLOXYbJQD2HR4Vtvs-8kBx7pRPyvMa?purpose=fullsize)
+
+Chat should be a proper working environment, not a stripped-down chatbot.
+
+It should support:
+
+* Multiple conversations.
+
+* Project-aware context.
+
+* File and folder attachments.
+
+* Model selection.
+
+* Tool access.
+
+* Task creation.
+
+* Plans.
+
+* Agent execution.
+
+* Swarm activation.
+
+* Approval requests.
+
+* Results and evidence.
+
+* Conversation history.
+
+The model picker should be near the chat composer, not unnecessarily placed in a global top bar.
+
+The interface should clearly communicate which model is being used.
+
+No silent provider substitutions.
+
+If a model fails, show the actual failure. Don't quietly switch to a different provider.
+
+### Chat composer
+
+The composer should stay clean.
+
+Possible actions:
+
+* Attach files.
+
+* Select model.
+
+* Select or inspect context.
+
+* Build Plan.
+
+* Mission.
+
+* Skills.
+
+* Start or continue an agent task.
+
+* Invoke `/swarm`.
+
+These actions should be useful, not decorative.
+
+Advanced options should be accessible without making the composer look like a cockpit.
+
+### E. Combined IDE and Chat
+
+This is especially important.
+
+Users should be able to work with code and agents at the same time.
+
+For example:
+
+![Blaze - The native control plane for agentic coding](https://images.openai.com/static-rsc-4/M_0bsfR6sk_F37FsAqWJculQe35uzxpg6EloEhezO6ZiRSbt1V3eXJIkwtq56JIP-YhmyexXLtZ4AO1JpH9_VWikGkQyMU3mgtJvO7RXa5lF4yFZkgADsMonTIAQH6CnwJa6jxihPc9icxEv72sARVf4_2Gu4qn8oDJSUVj6pQFw4kRCrcFZoKt9AjU6Z2B3?purpose=fullsize)
+
+A developer could:
+
+* Open a project.
+
+* Keep the editor on the left.
+
+* Keep the agent conversation on the right.
+
+* Watch file changes.
+
+* Open the terminal below.
+
+* Inspect an agent's work.
+
+* Continue chatting without leaving the editor.
+
+They should also be able to switch to full-screen Chat or full-screen IDE.
+
+Docking and layouts must be customizable.
+
+Layouts should be saved per project, with an option to use a global default.
+
+Startup should be configurable:
+
+* Resume last workspace.
+
+* Open Home.
+
+* Ask which workspace to open.
+
+These are Settings decisions, not hard-coded application behaviour.
+
+### 4\. Agent activity: the interface must show real work
+
+One of the most important things we learned from looking at tools like Freebuff is that agent activity needs to be understandable.
+
+Users shouldn't have to read a thousand-line terminal log to know what's happening.
+
+At the same time, the application must not invent progress.
+
+![Claude Code Agent Monitor - real-time dashboard for Claude Code](https://images.openai.com/static-rsc-4/dOmKVtwZBsCwhzZ0WZdLqKDpkaDpq_vn8r3IAFb2mXsEEH6ralfvl6KkQGgpVtYKMYuCO708_3ZuKDtTJhK5gcUFCA6QtsVeqtX8-q3do_jWEruN3VCV4SulVtCK8XGb7PEUkvhkVB0H23H80-16JYSClv7Ux9jgA89dkSCIGucwZw26I1_fSAxNpw3dBj5f?purpose=fullsize)
+
+An activity view should show meaningful events:
+
+| Activity          | What the user sees                           |
+| ----------------- | -------------------------------------------- |
+| Planning          | Agent is developing a task plan              |
+| File inspection   | Which files are being inspected              |
+| Editing           | Which files are changing                     |
+| Command execution | The command being run                        |
+| Testing           | Tests being executed and results             |
+| Delegation        | Work assigned to another agent               |
+| Approval          | An operation needs permission                |
+| Recovery          | An interrupted operation is being reconciled |
+| Verification      | Evidence is being checked                    |
+
+Every event should have a real source in the execution system.
+
+### An example
+
+Implement authentication
+
+Running
+
+Example of a possible task view
+
+* Project inspected
+
+    Reviewed existing authentication and routing files.
+
+* Plan created
+
+    Identified implementation steps and test criteria.
+
+* Files being modified
+
+    Changes to authentication and session handling.
+
+* Tests running
+
+    Waiting for actual test results.
+
+PauseInspect
+
+Illustrative only
+
+The real implementation must connect these controls to actual execution actions. This is a visual example, not a functioning task.
+
+Users should be able to open an activity item and understand:
+
+* What happened?
+
+* When did it happen?
+
+* Which agent did it?
+
+* Why was it done?
+
+* Which files were affected?
+
+* What was the result?
+
+* Was it verified?
+
+This connects directly to the project journal system.
+
+### 5\. The project journal — one of Breezy's most important features
+
+This is a requirement you explicitly emphasized:
+
+> Everything an agent does should be written in a dedicated Markdown file for the project, including dates, times, why it did something and how it did it.
+
+I consider this a foundational feature, not an optional logging feature.
+
+### The `.breezy` directory
+
+Every managed project should have a Breezy directory.
+
+A possible structure:
+
+```text
+my-project/
+│
+├── .breezy/
+│   │
+│   ├── JOURNAL.md
+│   ├── TASKS.md
+│   ├── DECISIONS.md
+│   ├── AGENTS.md
+│   │
+│   ├── journal/
+│   │   ├── 2026-12-24.md
+│   │   └── 2026-12-25.md
+│   │
+│   ├── tasks/
+│   │   ├── task-001.md
+│   │   └── task-002.md
+│   │
+│   ├── agents/
+│   │   ├── agent-001.md
+│   │   └── agent-002.md
+│   │
+│   ├── evidence/
+│   │   ├── test-results/
+│   │   └── command-results/
+│   │
+│   └── runtime/
+│       └── runs/
+```
+
+### What each file does
+
+| File           | Purpose                                        |
+| -------------- | ---------------------------------------------- |
+| JOURNAL.md     | Overall project activity                       |
+| TASKS.md       | Task list and current states                   |
+| DECISIONS.md   | Important engineering decisions                |
+| AGENTS.md      | Agent-related project information              |
+| Daily journals | Chronological activity                         |
+| Task records   | Detailed history of individual tasks           |
+| Agent records  | Agent assignments and activity                 |
+| Evidence       | Test results, outputs and verification records |
+| Runtime        | Temporary execution state                      |
+
+The exact file structure can evolve, but the principle must remain.
+
+### What should be recorded?
+
+Every meaningful action:
+
+* Timestamp, including timezone.
+
+* Actor or agent.
+
+* Task ID.
+
+* Action performed.
+
+* Reason for the action.
+
+* Relevant files inspected.
+
+* Files changed.
+
+* Commands executed.
+
+* Command results.
+
+* Approvals and rejected operations.
+
+* Failed attempts and retries.
+
+* Decisions made.
+
+* Evidence collected.
+
+* Verification status.
+
+* Next step.
+
+Secrets, credentials, API keys and sensitive environment variables must never be copied into journals.
+
+### Why not just let agents write Markdown?
+
+Because multiple agents may work simultaneously.
+
+If every agent independently edits the same journal, we risk:
+
+* Conflicting writes.
+
+* Missing events.
+
+* Incorrect ordering.
+
+* Duplicate entries.
+
+* Incomplete records after crashes.
+
+My recommendation is to use SQLite as the canonical event store.
+
+The architecture should work like this:
+
+Agents and Runner
+
+Generate real execution events
+
+Breezy event system
+
+Validates, timestamps and records events
+
+SQLite durable history
+
+Canonical structured record
+
+Markdown journal generator
+
+Human-readable project documentation
+
+User and agent access
+
+Activity interface, files and project history
+
+This gives us both structured data and readable files.
+
+The journal should be enabled by default. An agent or swarm must not silently disable it.
+
+### 6\. The temporary execution scratchpad
+
+This is another distinctive requirement you gave me.
+
+You described it using a simple example:
+
+> Like walking to the fridge. The model writes down what it is about to do, then actually does it. If it gets switched off halfway through, the next run knows it was walking to the fridge.
+
+And you clarified that the temporary information should be permanently deleted after the run.
+
+I think this is an excellent recovery concept.
+
+### How it should work
+
+Every active run gets its own temporary scratchpad.
+
+Example:
+
+```text
+.breezy/runtime/runs/run-001/scratchpad.md
+```
+
+Before executing an important operation, the agent records:
+
+* What it intends to do.
+
+* Why it intends to do it.
+
+* What it expects to happen.
+
+* Which operation is currently active.
+
+* What must be checked afterward.
+
+Then it performs the operation and records what actually happened.
+
+### The four-stage operation model
+
+* Intent
+
+    "I am going to update the authentication configuration."
+
+* Execution
+
+    The Runner actually performs the operation.
+
+* Observation
+
+    "The file was updated. The command returned successfully."
+
+* Confirmation
+
+    The harness checks whether the intended result really exists.
+
+The important distinction:
+
+Intent is not completion. A successful command is not necessarily a successful task.
+
+### What happens after interruption?
+
+Suppose the computer shuts down while an agent is editing files.
+
+When Breezy starts again:
+
+* Find the interrupted run.
+
+* Read its scratchpad.
+
+* Inspect the actual project state.
+
+* Check the operation's outcome.
+
+* Compare reality with the recorded intention.
+
+* Determine what can safely continue.
+
+* Resume, retry, replan or request help.
+
+The system must never blindly assume that an interrupted operation either succeeded or failed.
+
+For example, if an agent was publishing a release, it must check whether the release already exists before attempting publication again.
+
+Some operations cannot be safely repeated.
+
+### Permanent deletion rules
+
+| Run state                           | Scratchpad         |
+| ----------------------------------- | ------------------ |
+| Running                             | Keep               |
+| Paused                              | Keep               |
+| Waiting for approval                | Keep               |
+| Interrupted                         | Keep               |
+| Recovering                          | Keep               |
+| Completed and records committed     | Permanently delete |
+| Failed and conclusively terminated  | Permanently delete |
+| Cancelled and conclusively resolved | Permanently delete |
+
+The scratchpad must not be archived or copied into backups.
+
+Important information belongs in the durable journal and evidence store. The scratchpad only holds temporary working state.
+
+This is one of the reasons journaling and recovery must be designed together.
+
+### 7\. Long-running agents and autonomy
+
+Breezy should support substantial autonomous work, not just quick code edits.
+
+We have discussed your interest in Devin Desktop's ability to execute large plans for hours and adapt when requirements change.
+
+We don't want to copy Devin. We want to build a system that offers this kind of autonomy with more transparency, flexibility and control.
+
+### What a long-running agent should do
+
+Imagine asking:
+
+"Improve this application's authentication, fix the existing bugs, add tests and document the changes."
+
+The agent should:
+
+* Inspect the project.
+
+* Understand its architecture.
+
+* Identify relevant files.
+
+* Develop a plan.
+
+* Break the work into tasks.
+
+* Identify dependencies.
+
+* Decide whether delegation is useful.
+
+* Execute tasks.
+
+* Run tests.
+
+* Investigate failures.
+
+* Replan if needed.
+
+* Verify the final result.
+
+* Produce a summary with evidence.
+
+It should not need you to approve every file read, every safe command or every minor decision.
+
+But it should not have unrestricted access either.
+
+### Requirement changes during execution
+
+This is important.
+
+Suppose you say:
+
+"Actually, don't use the existing authentication provider. Switch to a local session system."
+
+The agent should not simply append that sentence to its prompt and continue.
+
+It should:
+
+* Record the new requirement.
+
+* Compare it with the current objective.
+
+* Identify affected tasks.
+
+* Inspect completed work.
+
+* Preserve unaffected work.
+
+* Mark obsolete decisions.
+
+* Update the plan.
+
+* Resume from a safe point.
+
+* Reverify affected functionality.
+
+This is adaptive execution rather than merely extended conversation.
+
+### Run lifecycle
+
+A run should have an explicit lifecycle:
+
+```text
+Created
+   ↓
+Planned
+   ↓
+Running
+   ↓
+Paused / Waiting
+   ↓
+Replanning
+   ↓
+Verifying
+   ↓
+Completed / Failed / Cancelled
+```
+
+Not every run follows every state, but transitions should be explicit and durable.
+
+A task should only be marked completed when its acceptance criteria have been satisfied and the required evidence exists.
+
+### 8\. Swarms and multi-agent orchestration
+
+This is where Breezy could become particularly interesting.
+
+But I want to be clear: more agents do not automatically mean better results.
+
+A good harness must decide when multiple agents are useful and when one agent is sufficient.
+
+### Basic terminology
+
+An agent consists of:
+
+* Model.
+
+* Instructions.
+
+* Context.
+
+* Tools.
+
+* Runtime.
+
+* State.
+
+A swarm is a coordinated group of agents working toward an objective.
+
+A scheduler is the system deciding:
+
+* Which task runs.
+
+* Which agent receives it.
+
+* When it runs.
+
+* What resources it gets.
+
+* What permissions apply.
+
+* What dependencies must be satisfied.
+
+The LLM can propose work and delegation. The scheduler enforces the rules.
+
+### Orchestration patterns
+
+We should support several patterns instead of forcing everything into one hierarchy.
+
+![Create a Step by Step Process Template Word Effortlessly](https://images.openai.com/static-rsc-4/6u1N_fXBMFLOkIlo5L0xIFTd8jR5xdsMdmCIE9Qf8tBt1PAmpGCWEIGYTtjKdJJm2U-Kun8kL6ZdW_3mMKZVx9pCyLFSK_vtfYpxfSEypqJV5Pj41Ca0e1s6xU5O5IGOjShgtN4x_qx7TmtIyf2RsI3KMf8NoHo5ZvpYFT41Wy5rgPUHqPgeAYiN4ui3VO6Q?purpose=fullsize)
+
+1\. Sequential pipeline
+
+One task follows another. Useful when each step depends on the previous result.
+
+![Fan-Out Fan-In Pattern in Java: Maximizing Concurrency for Efficient Data Processing | Java Design Patterns](https://images.openai.com/static-rsc-4/YWYJtBgSBJhykPzIeSTqeYY5lCsVcKe1Pk7buwxwEl3aDiPQk8pbDfO6UYy4uvMnn75ykU0upqzXX8JV3ZBZjp0PWmjDf7IkXo-fnXSyjIbMO2Z_27IgDWeJZFVf7Ixd-DxN2wM1wfvSyI_2OtJt8bJWUVCwN7JsrSCTHkZj7Uaugmxam2hZt-Otv7uxgRXK?purpose=fullsize)
+
+2\. Parallel fan-out/fan-in
+
+Multiple agents work independently, then their results are integrated.
+
+![Large Language Models and the Elliott Wave Principle: A Multi-Agent Deep Learning Approach to Big Data Analysis in Financial Markets](https://images.openai.com/static-rsc-4/7TVlsk2E5f10_XabJLuwU_5gn9Y6U0GDGrjj7geKErZPWJmOtXqPEY0KuQmyYL1RW0-tU4imUFPcQLgCIOO-a-ukSIkL9aNzxf5HK47QksSbzmdz_71t3XduFtaXQW0qgGcK9_LMWbkqR3HAeCTPSN0PeMWXLO_4-kXoVeNUaZzetyJSD5mKgGpbjFbyvfd7?purpose=fullsize)
+
+3\. Supervisor and specialists
+
+A lead agent delegates to specialist agents and reviews their output.
+
+![5 Minute Guide to Modernising Healthcare Quality & Compliance Management — MEG](https://images.openai.com/static-rsc-4/fA9OOzZeNRlZnT__aD94rajWD6D3kv8u2485BlbLUWQUPdImi01nOsqFtui1G5jnHRYF6Nk5uekkBCrwqerttJTf84teSuc0shsPnwe4VfmcUbqHn-524u0N6M3lO7O1r_CQEgoJZA-qAIUOLWvCJ_n3-I9AK1ZTR0xI_97aY9UQXXd0D2cj7pUNayMFFPs1?purpose=fullsize)
+
+4\. Peer-to-peer handoffs
+
+Agents communicate and hand off work when another agent is better suited.
+
+![Hands-On Guide to ReAct Agents Using LangGraph and Ollama | by Diwakar Kumar | Medium](https://images.openai.com/static-rsc-4/bubi9INNujlNkLxZYpyUTWjH-ESfREP5_XxXyFryCal6nG-rRRDgNuNtrjfym_6EmcXvS1F71HF-urAmER0h2N46pRfBX-G41zd-sczvdKkm7bY_SBiwu3naXS-_F8n3o2_Y-iQXrg8OedX0JZblFa9br_8KVXrbRRNtEbVk2pKwpQvPvn8SN58ppykahfsu?purpose=fullsize)
+
+5\. Hierarchical teams
+
+Larger work is divided into teams, each with its own lead.
+
+![The Blackboard Pattern: When Agents Think Better Together | by Lijo Jose | Medium](https://images.openai.com/static-rsc-4/7tqHWJ3l0-enq16Npze2uPERPIesyHnnUx7xat78KoRQ9YfU__Yy_FgwCx3R9uAh6KejRrbFAeB5E5vvqsNJDKvRnoiB6UyTpI-Z2AUNGqRXEYTKaAMH1f95wotCNf94UyMa8yxcgLwdJcNFvfR0c9S-x2sk-2QwKcTiu7vE6BPDMjpEwYfrRo57dmg2yagH?purpose=fullsize)
+
+6\. Shared workspace
+
+Agents contribute structured findings and artifacts to a common project knowledge space.
+
+### Our recommended approach
+
+An adaptive hybrid orchestration system:
+
+* Single agent for simple work.
+
+* Parallel agents for independent tasks.
+
+* Specialist delegation when expertise is needed.
+
+* Hierarchical teams for larger projects.
+
+* Dynamic handoffs when requirements change.
+
+* Independent verification before completion.
+
+The scheduler should select the strategy based on complexity, dependencies, risk, available resources and expected benefit.
+
+Start with 2–3 workers in the first implementation, not 20.
+
+### Swarm activation
+
+We discussed three user-configurable modes:
+
+| Mode                | Behaviour                                           |
+| ------------------- | --------------------------------------------------- |
+| Manual              | Agent may request /swarm; user approves             |
+| Ask before starting | Agent proposes a swarm and requests approval        |
+| Automatic           | Agent can activate a swarm within configured limits |
+
+Automatic swarm activation must not automatically grant workers unrestricted permissions.
+
+Those are separate controls.
+
+### How agents should work together
+
+Each worker should have:
+
+* An assigned task.
+
+* A clear scope.
+
+* Acceptance criteria.
+
+* An owner.
+
+* Dependencies.
+
+* A defined output.
+
+* Permissions.
+
+* Resource limits.
+
+* A review or verification requirement.
+
+Agents should not simply share one giant conversation.
+
+Each agent should have its own working session, while sharing relevant project information and task artifacts.
+
+We need to prevent:
+
+* Duplicate work.
+
+* Conflicting edits.
+
+* Infinite communication loops.
+
+* Agents waiting on each other forever.
+
+* Excessive model usage.
+
+* Unverified work being treated as complete.
+
+Git worktrees are a promising way to isolate parallel code changes, but they need careful handling because they do not automatically include uncommitted user edits.
+
+### 9\. Agent memory, project context and shared knowledge
+
+Agents need context, but giving every agent the entire project history is inefficient and potentially harmful.
+
+We should have three layers.
+
+| Layer          | Contains                                                         |
+| -------------- | ---------------------------------------------------------------- |
+| Project memory | Architecture, conventions, files, symbols, decisions, history    |
+| Task memory    | Objective, scope, findings, dependencies and acceptance criteria |
+| Agent memory   | Private investigation, intermediate notes and tool history       |
+
+The harness should provide the information relevant to each agent's job.
+
+### Shared artifacts
+
+Agents should be able to publish useful structured artifacts:
+
+* API contracts.
+
+* Architecture decisions.
+
+* Research findings.
+
+* Task results.
+
+* Test reports.
+
+* File ownership information.
+
+* Important implementation notes.
+
+Each artifact should have:
+
+* ID.
+
+* Version.
+
+* Author.
+
+* Timestamp.
+
+* Related task.
+
+* Sources.
+
+* Status.
+
+* Dependencies.
+
+Changes should notify affected agents rather than restarting every agent.
+
+### Trace and Cyrrus
+
+We have two potentially useful Breezy-related projects:
+
+* Breezy-trace: project intelligence and structured history.
+
+* Cyrrus: context selection and context construction.
+
+The proposed separation:
+
+* Trace owns project knowledge and history.
+
+* Cyrrus selects and constructs context for individual agents.
+
+* Harness owns execution, tasks, permissions, orchestration and recovery.
+
+Both should remain optional integrations.
+
+A critical issue remains: the Cyrrus repository has been identified as AGPL-3.0, while we have discussed keeping Breezy's own code MIT. We need a proper dependency and licensing review before deciding whether to integrate, adapt or replace it.
+
+### 10\. Permissions and security
+
+Autonomy is only useful if the user can trust it.
+
+We should implement a central permission engine that governs all agents, tools, workers and external agents.
+
+### Three basic policy states
+
+* Allow: pre-authorized.
+
+* Ask: requires approval.
+
+* Deny: prohibited.
+
+### Permission categories
+
+| Category         | Examples                                |
+| ---------------- | --------------------------------------- |
+| Filesystem       | Read, create, modify, delete            |
+| Terminal         | Execute commands                        |
+| Dependencies     | Install or update packages              |
+| Git              | Branch, commit, push                    |
+| Network          | Access external hosts                   |
+| Agents           | Start workers and delegate              |
+| External actions | Publish, deploy, release                |
+| Secrets          | Access credentials and environment data |
+
+### Approval scopes
+
+An approval should be scoped:
+
+* Once.
+
+* For this task.
+
+* For this project.
+
+* As a persistent rule.
+
+A user should be able to authorize routine operations without being interrupted repeatedly.
+
+But actions such as publishing, deploying, releasing or other irreversible external operations should require explicit permission unless the user has deliberately established a suitable policy.
+
+### Important security principle
+
+Prompt instructions are not security boundaries.
+
+If an agent is told not to access a file, that alone does not guarantee it cannot access the file.
+
+The Runner and operating-system security mechanisms must enforce actual boundaries.
+
+We should support sandbox adapters for Windows, Linux and eventually macOS.
+
+Docker can be an optional backend, not a mandatory requirement for every user.
+
+### 11\. Settings — powerful without becoming a mess
+
+We want Breezy to be highly customizable.
+
+But customization should not mean dumping hundreds of confusing controls in front of every user.
+
+We discussed progressive disclosure.
+
+Settings complexity levels
+
+Basic
+
+Everyday controls, sensible defaults, understandable explanations.
+
+Advanced
+
+More detailed control over agents, execution, context and integrations.
+
+Expert
+
+Fine-grained policies, runtime behaviour, resource limits and technical configuration.
+
+A feature with substantial configuration should have a dedicated Settings section.
+
+Proposed structure:
+
+| Settings section          | Controls                                   |
+| ------------------------- | ------------------------------------------ |
+| Workspace & Layout        | Startup, panels, docking, saved layouts    |
+| Projects                  | Project locations, project behaviour       |
+| Shortcuts & Commands      | Keybindings, slash commands                |
+| Agents                    | Agent defaults, roles and capabilities     |
+| Swarms                    | Activation, worker limits, orchestration   |
+| Models & Routing          | Providers, local models, model assignment  |
+| Memory & Context          | Project memory, context selection          |
+| Planning & Automation     | Planning behaviour and automatic actions   |
+| Approvals & Permissions   | Allow, Ask, Deny policies                  |
+| Execution & Tools         | Terminal, tools and execution behaviour    |
+| Sandbox & Security        | Isolation, filesystem and network policies |
+| Resources & Budgets       | Tokens, time, concurrency and limits       |
+| Recovery & Checkpoints    | Recovery, checkpoint policies              |
+| Trace                     | Optional project intelligence integration  |
+| Cyrrus                    | Optional context integration               |
+| Extensions & Integrations | External tools and extensions              |
+| External Agents & ACP     | Agent connectivity                         |
+| Appearance                | Themes, fonts, density and layout          |
+| Privacy & Data            | Storage, telemetry, journal behaviour      |
+| About & Updates           | Version, license and Breezy Labs           |
+
+These are a proposed information architecture, not a requirement to ship every section on day one.
+
+### Presets
+
+We also discussed user-friendly presets:
+
+* Guided.
+
+* Balanced.
+
+* Autonomous.
+
+* Custom.
+
+Presets should populate real policies and settings.
+
+They must never silently override a user's existing explicit choices.
+
+The user should be able to inspect exactly what each preset changes.
+
+### 12\. Technical architecture
+
+Now for the engineering underneath.
+
+We want a system that can run real agents reliably, not a collection of UI components pretending to be an agent platform.
+
+Our current recommendation is a TypeScript-first architecture, with a small number of processes and clearly separated responsibilities.
+
+This architecture is still a research direction. We need prototypes before committing to specific frameworks.
+
+### Proposed architecture
+
+Desktop application
+
+IDE · Chat · Activity · Settings · Docking
+
+Breezy Harness Core
+
+Tasks · Scheduler · Policies · Planning · State · Recovery
+
+Agent Runtime
+
+Model adapters · Tools · Sessions · Context
+
+Runner
+
+Commands · Filesystem · Execution · Isolation
+
+Durable state and evidence
+
+SQLite · Events · Checkpoints · Journals · Artifacts
+
+Optional integrations
+
+Trace · Cyrrus · ACP · Providers · Extensions
+
+These are logical boundaries. They do not mean we need six independent always-running services.
+
+We should start with a small number of processes and introduce separation where isolation, reliability or independent lifecycle genuinely requires it.
+
+### A. Desktop foundation — Theia
+
+Our leading desktop foundation candidate is Eclipse Theia.
+
+Why?
+
+* It already provides a workbench architecture.
+
+* It supports an IDE-style experience.
+
+* It has frontend and backend components.
+
+* It has extension contribution mechanisms.
+
+* It can be customized into a distinct application.
+
+* It provides a foundation for our IDE and Chat experiences.
+
+We should build a custom Theia application rather than simply rebrand stock Theia.
+
+Potential drawbacks:
+
+* Its extension compatibility with VS Code isn't complete.
+
+* Customizing the workbench still takes engineering effort.
+
+* We need to understand its frontend/backend architecture.
+
+* We must verify its licensing and dependencies.
+
+The first experiment should be simple: can we create a clean Breezy desktop app with a working editor, terminal and dockable chat?
+
+### B. Agent runtime — Theia AI versus Pi
+
+Two particularly relevant candidates:
+
+* Theia AI.
+
+* Pi SDK.
+
+Pi is attractive because it is embeddable and extensible.
+
+Theia AI is attractive because it already integrates with the Theia ecosystem and offers AI-oriented features such as model providers, agent delegation, MCP, skills, context and change sets.
+
+We should not assume we need to build all of these ourselves.
+
+But neither should we assume either runtime can provide everything Breezy needs.
+
+Our plan: build a small adapter proof of concept for both.
+
+Compare:
+
+| Test                 | What we need to learn                    |
+| -------------------- | ---------------------------------------- |
+| Basic conversation   | Can it reliably run an agent?            |
+| Tool execution       | Can it use our tools?                    |
+| Model providers      | Can we support different models?         |
+| Background execution | Can it work without the UI being open?   |
+| Persistence          | Can sessions be recovered?               |
+| Context              | Can we control what agents receive?      |
+| Interruptions        | Can we pause and resume safely?          |
+| Permissions          | Can execution be governed externally?    |
+| Swarms               | Can it integrate with our own scheduler? |
+| Extensibility        | Can we add custom behaviour cleanly?     |
+
+We should preserve a replaceable `AgentAdapter` abstraction.
+
+The agent runtime should be replaceable. Breezy's durable state and orchestration should not depend on a specific runtime.
+
+### C. Breezy-owned scheduler
+
+This is a major architectural decision.
+
+I recommend that Breezy own:
+
+* Task lifecycle.
+
+* Task dependencies.
+
+* Worker assignment.
+
+* Worker limits.
+
+* Resource budgets.
+
+* Retry policies.
+
+* Cancellation.
+
+* Permissions.
+
+* Handoffs.
+
+* Recovery.
+
+* Verification requirements.
+
+An agent framework may help execute tasks, but it should not become the authority over the entire application.
+
+The scheduler should be deterministic where correctness matters and adaptive where intelligence is useful.
+
+### D. Runner
+
+The Runner is responsible for actual execution.
+
+It should be separate from the desktop interface.
+
+This is important because:
+
+Closing the desktop application should not automatically terminate a healthy agent task.
+
+The Runner can continue while the UI is closed.
+
+If the operating system shuts down or the machine sleeps, execution may be interrupted. Breezy must recover when it starts again.
+
+The Runner should own:
+
+* Filesystem operations.
+
+* Terminal execution.
+
+* Process lifecycle.
+
+* Tool execution.
+
+* Workspace boundaries.
+
+* Permission enforcement.
+
+* Execution evidence.
+
+* Cancellation and interruption handling.
+
+It should use the host OS where appropriate: PowerShell or Windows shell on Windows, Linux shell on Linux.
+
+A controlled Runner is preferable to inventing an entirely separate command environment.
+
+### E. Durable storage
+
+SQLite is our leading initial database candidate.
+
+It can store:
+
+* Tasks.
+
+* Runs.
+
+* Events.
+
+* Checkpoints.
+
+* Agent metadata.
+
+* Approval records.
+
+* Plan revisions.
+
+* Evidence references.
+
+* Recovery state.
+
+Large artifacts should remain files, with hashes and metadata stored in SQLite.
+
+SQLite WAL mode is worth evaluating.
+
+We also need to benchmark durability settings such as `synchronous=FULL` and `NORMAL`. The latter has different power-loss guarantees.
+
+### F. Model support
+
+Breezy should support:
+
+* Hosted models.
+
+* Local models.
+
+* BYOK providers.
+
+* Multiple model providers.
+
+* Different models for different agents.
+
+* Future Breezy models.
+
+The user should be able to configure a model for the main agent and potentially different models for workers.
+
+A cheap model may be appropriate for a simple investigation; a stronger model may be needed for architecture or difficult debugging.
+
+No silent substitution.
+
+If the chosen provider fails, report it honestly.
+
+### G. External agent connectivity — ACP
+
+Agent Client Protocol (ACP) is worth supporting as an integration.
+
+However, ACP is not our scheduler.
+
+It allows Breezy to communicate with external agents; it doesn't replace Breezy's own task management, permissions, worker orchestration and recovery.
+
+We should make it an adapter rather than a mandatory part of the core.
+
+### 13\. Cross-platform support
+
+Windows and Linux should be supported from the beginning.
+
+Windows is your primary development environment, but we should not build an application that only works on Windows and attempt to fix everything later.
+
+### Platform strategy
+
+| Platform | Strategy                                            |
+| -------- | --------------------------------------------------- |
+| Windows  | Primary development and testing                     |
+| Linux    | Parallel development and testing                    |
+| macOS    | Architecture support from day one; validation later |
+
+The core should be cross-platform.
+
+Platform-specific pieces should live behind adapters:
+
+* Process management.
+
+* Terminal execution.
+
+* Sandboxing.
+
+* File permissions.
+
+* Packaging.
+
+* Updates.
+
+* OS integration.
+
+Windows passing tests does not mean Linux passes tests.
+
+Both need their own CI builds and acceptance tests.
+
+When you eventually get access to university Macs, we can validate macOS packaging, signing, permissions and sandboxing. We don't need a Mac to start building.
+
+### 14\. Performance, reliability and recovery
+
+A desktop agent application can become resource-intensive very quickly.
+
+We should be careful about unnecessary background services and processes.
+
+### Important performance goals
+
+* Fast startup.
+
+* Low idle resource consumption.
+
+* No unnecessary model calls.
+
+* Bounded agent concurrency.
+
+* Configurable resource limits.
+
+* Efficient context construction.
+
+* Reliable long-running execution.
+
+* Responsive UI during heavy agent activity.
+
+### Reliability goals
+
+* Desktop crashes must not corrupt project state.
+
+* Runner failures must be detectable.
+
+* Incomplete operations must be reconciled.
+
+* Failed commands must be inspectable.
+
+* User edits must never be silently overwritten.
+
+* Tasks must be safely cancellable.
+
+* Recovery must not blindly repeat external actions.
+
+### Checkpoints
+
+Useful checkpoint moments include:
+
+* After plan creation.
+
+* Before important operations.
+
+* After important operations.
+
+* After task completion.
+
+* After verification.
+
+* Before major plan changes.
+
+* Before pausing or yielding control.
+
+A checkpoint need not copy the entire project. It should establish a recoverable execution boundary and record the necessary state.
+
+### 15\. What we should deliberately NOT build into v1
+
+This matters just as much as what we build.
+
+I don't want Breezy to become an enormous unfinished platform.
+
+Avoid making these mandatory:
+
+* A custom code editor.
+
+* A custom LLM.
+
+* A custom Git implementation.
+
+* A mandatory Docker installation.
+
+* A mandatory Python sidecar.
+
+* A remote backend.
+
+* A vector database.
+
+* Automatic cloud synchronization.
+
+* An extension marketplace.
+
+* A large collection of always-running services.
+
+* Twenty-agent swarms from day one.
+
+These can be explored later if evidence justifies them.
+
+The v1 should deliver a complete, useful development workflow.
+
+### 16\. Competitive landscape and what we can learn
+
+We have examined several categories of products.
+
+| Product                     | What we should study                                      |
+| --------------------------- | --------------------------------------------------------- |
+| Cursor                      | IDE-native AI editing                                     |
+| Windsurf                    | Integrated coding workflow                                |
+| Claude Code                 | Tool-driven coding agent                                  |
+| OpenCode                    | Extensible agent workflow                                 |
+| Pi                          | Minimal agent runtime and extensions                      |
+| Devin                       | Long-running autonomous execution                         |
+| OpenHands                   | Agent execution environments                              |
+| GitHub Copilot coding agent | Background repository work                                |
+| OpenAI Codex                | Plans, long-running work and task steering                |
+| Freebuff                    | Simple, approachable interface and visible agent activity |
+
+These aren't products we need to imitate.
+
+We should study specific strengths and weaknesses.
+
+### Freebuff's particular influence
+
+Your observation adds an important constraint to the design direction:
+
+* Keep the interface ordinary in a good way.
+
+* Avoid unnecessary visual complexity.
+
+* Make important controls easy to find.
+
+* Let the actual work be the centre of attention.
+
+* Don't make every feature look like an AI feature.
+
+I would make Freebuff one of our UI references alongside more mature IDE and desktop applications.
+
+We should borrow interaction principles, not copy its appearance or product structure.
+
+### 17\. Research and engineering decisions
+
+We shouldn't build Breezy based on whichever framework looks impressive in a README.
+
+Every major technical decision should have evidence behind it.
+
+We've already discussed researching:
+
+* Theia Platform.
+
+* Theia AI.
+
+* Pi SDK.
+
+* Strands Agents TypeScript SDK.
+
+* ACP.
+
+* SQLite.
+
+* Sandboxing.
+
+* Durable execution.
+
+* Agent orchestration.
+
+* Project context and memory.
+
+* Git worktrees.
+
+* Cross-platform desktop foundations.
+
+### Our research principles
+
+* Read official documentation first.
+
+* Inspect source code when necessary.
+
+* Verify licensing and dependency requirements.
+
+* Compare real capabilities rather than marketing claims.
+
+* Build small prototypes.
+
+* Test failure cases, not just happy paths.
+
+* Record evidence and limitations.
+
+* Make decisions that can be revisited.
+
+We should not treat a framework's advertised feature as proof that it meets our requirements.
+
+For example, a framework supporting agent sessions doesn't automatically mean it supports durable execution across desktop restarts.
+
+### Research papers after release
+
+You want major engineering decisions documented on Breezy Labs.
+
+I think this is a good idea.
+
+Proposed collection:
+
+Building Breezy Harness — Research, Architecture and Engineering Decisions
+
+Potential papers:
+
+* Why We Built Breezy Harness.
+
+* Designing a Model-Agnostic Agent Harness.
+
+* Long-Running Agents, Durable Execution and Recovery.
+
+* Multi-Agent Orchestration and Adaptive Swarms.
+
+* Human Control, Permissions and Agent Autonomy.
+
+* Project Memory, Trace and Context Engineering.
+
+* Cross-Platform Agent Execution and Sandboxing.
+
+* Building a Transparent Development Workspace.
+
+These shouldn't be marketing articles.
+
+They should explain:
+
+* The problem.
+
+* The research.
+
+* The alternatives.
+
+* The decision.
+
+* The rationale.
+
+* The evidence.
+
+* The limitations.
+
+* The sources.
+
+We should maintain an architecture decision register during development so we don't lose the reasoning behind major choices.
+
+A paper is appropriate for a major architectural topic, not every small UI change.
+
+### 18\. Development roadmap
+
+We should build this in stages, with a working product emerging throughout development.
+
+* Phase 0 — Technical validation
+
+    Current phase
+
+    Validate the desktop foundation, agent runtimes, Runner, storage and recovery.
+
+    Exit condition: a small agent task can run through the desktop and Runner, persist its state and recover after interruption.
+
+* Phase 1 — Core workspace
+
+    Build the desktop shell, Home, project switching, IDE, Chat, docking, layouts, Settings and model configuration.
+
+* Phase 2 — Single-agent harness
+
+    Implement planning, tools, task lifecycle, permissions, journaling, evidence and verification.
+
+* Phase 3 — Long-running autonomy
+
+    Implement checkpoints, recovery, background execution, requirement changes, adaptive replanning and budgets.
+
+* Phase 4 — Swarms
+
+    Implement `/swarm`, worker management, task graphs, parallel execution, delegation, handoffs, isolation and integration.
+
+* Phase 5 — Ecosystem
+
+    Add Trace, Cyrrus if licensing permits, ACP, extension support and additional providers.
+
+* Phase 6 — Hardening and release
+
+    Security, performance, long-running tests, packaging, updates, documentation and release readiness.
+
+These are engineering phases, not guaranteed calendar dates.
+
+We should release useful vertical slices rather than wait until the entire vision is complete.
+
+### Phase 0: what we're currently investigating
+
+The first technical experiments should answer:
+
+| Experiment         | Success criteria                                                        |
+| ------------------ | ----------------------------------------------------------------------- |
+| Theia desktop      | Launches as a custom Breezy application                                 |
+| IDE and Chat       | Both work and can share a workspace                                     |
+| Runtime comparison | Theia AI and Pi can be evaluated through adapters                       |
+| Runner             | Executes a real project task independently                              |
+| Desktop closure    | Runner continues when the UI closes                                     |
+| Recovery           | Interrupted work can be reconciled and resumed                          |
+| Scratchpad         | Intent and outcome are recorded and temporary data is deleted correctly |
+| SQLite             | Task and event state survives restart                                   |
+| Journaling         | Markdown reflects actual structured events                              |
+| Windows/Linux      | Same essential workflow works on both                                   |
+| Licensing          | All dependencies are compatible with our distribution goals             |
+
+The key is to test the entire path, not individual components in isolation.
+
+For example, a successful chat demonstration is not enough.
+
+We want to demonstrate:
+
+Desktop → Harness → Agent → Runner → Project changes → Evidence → Durable state → Recovery.
+
+### Testing requirements
+
+Our tests should cover:
+
+* Planning and task decomposition.
+
+* Model adapter behaviour.
+
+* Tool execution.
+
+* Permission enforcement.
+
+* Parallel workers.
+
+* Handoffs.
+
+* File conflicts.
+
+* Resource limits.
+
+* Recovery after crashes.
+
+* Requirement changes.
+
+* Scratchpad cleanup.
+
+* Markdown journal accuracy.
+
+* UI state restoration.
+
+* Cross-platform behaviour.
+
+* Security boundaries.
+
+### Essential acceptance tests
+
+A release should not be considered ready until we can demonstrate:
+
+* An agent continues working while the user switches between IDE and Chat.
+
+* Closing the desktop does not kill a healthy Runner.
+
+* Restarting the app recovers previous runs.
+
+* Agents cannot exceed their permissions.
+
+* Swarms cannot exceed configured limits.
+
+* Model failures do not cause silent substitutions.
+
+* Changed requirements trigger reevaluation.
+
+* User edits are never silently overwritten.
+
+* Completion requires verification evidence.
+
+* Optional integrations can be disabled without breaking core functionality.
+
+* Failed commands and partial changes remain inspectable.
+
+* Interrupted work can be safely resumed or cancelled.
+
+* Scratchpads are deleted only after durable records are committed and the run is conclusively resolved.
+
+### 19\. Repository and project status
+
+Here is what we have actually established so far.
+
+| Item                                    | Status                         |
+| --------------------------------------- | ------------------------------ |
+| Product name: Breezy Harness            | Agreed                         |
+| Open-source direction                   | Agreed                         |
+| MIT preference for Breezy-owned code    | Established preference         |
+| IDE and Chat as first-class experiences | Agreed                         |
+| Customizable docking/layouts            | Agreed                         |
+| Settings with progressive disclosure    | Agreed                         |
+| Project Markdown journal                | Core requirement               |
+| Temporary run scratchpad                | Core requirement               |
+| Long-running agent execution            | Core requirement               |
+| Adaptive swarms                         | Core direction                 |
+| Central permission engine               | Core requirement               |
+| Windows and Linux                       | Initial platform targets       |
+| macOS architecture support              | Required                       |
+| Freebuff as UI reference                | Added                          |
+| Theia as desktop foundation             | Leading candidate, unvalidated |
+| Theia AI versus Pi                      | Requires prototype             |
+| SQLite                                  | Leading candidate              |
+| ACP                                     | Optional integration candidate |
+| Trace                                   | Optional integration candidate |
+| Cyrrus                                  | Licensing decision outstanding |
+
+### GitHub repository
+
+The repository we identified for the new project is:
+
+`kikusuka/Breezy-Harness`
+
+It is private and was found to be empty when inspected.
+
+One important technical detail:
+
+GitHub's branch creation requires an existing commit or base reference. Creating the first file without specifying a branch would create the first commit on the default branch.
+
+We previously committed to leaving `main` untouched without your approval.
+
+Therefore:
+
+* No first commit has been created.
+
+* No feature branch has been created.
+
+* No pull request has been opened.
+
+* No deployment has happened.
+
+* No project code has been changed.
+
+We need to agree on a safe bootstrap strategy before creating the initial project structure.
+
+### Existing related repositories
+
+* `kikusuka/Breezy-trace`
+
+* `kikusuka/cyrrus`
+
+Trace looks like a potentially useful project-intelligence integration.
+
+Cyrrus has an AGPL-3.0 licensing issue that needs resolving before bundling it with the main product.
+
+An earlier attempt to fetch a `pyproject.toml` from these repositories returned 404. That inspection was unsuccessful; we should not pretend otherwise.
+
+### 20\. Branding and identity
+
+The public name should simply be Breezy Harness.
+
+Suggested description:
+
+> An open-source development harness for building, orchestrating and collaborating with AI agents.
+
+Breezy Labs should remain the separate research and portfolio destination.
+
+Website:
+
+[Breezy Labs](https://breezy-labs.wispbyte.org/index.html?utm_source=chatgpt.com)
+
+It can document the project, its research, architecture and major engineering decisions.
+
+The application itself should have a clear identity without turning every screen into a branding exercise.
+
+Before public release, we should verify:
+
+* Name and trademark conflicts.
+
+* Domain availability.
+
+* GitHub name conflicts.
+
+* Package registry conflicts.
+
+* Dependency licenses.
+
+* Third-party notices.
+
+* Software bill of materials.
+
+We have not performed legal clearance yet.
+
+### 21\. What the finished interface should feel like
+
+Let's bring the product requirements back to the actual experience.
+
+I want to describe the ideal Breezy experience from the user's perspective.
+
+### Opening Breezy
+
+The application opens into a clean workspace.
+
+The user sees their recent projects, ongoing tasks and recent activity.
+
+They can open a project immediately or start a new one.
+
+No unnecessary onboarding dashboard full of statistics.
+
+### Opening a project
+
+The project opens in the user's preferred layout.
+
+For example:
+
+![AI IDE ~ built with Cohezly by Aakash Shrivastava on Dribbble](https://images.openai.com/static-rsc-4/oV83GHk50Fl8tfQHJCfcdTukbwpqUsj8tjwZTtEozHkIBHNw1ewWoOYMD6tZIpesbTuP9yp9d5kk7zroH8jJLQh3WJ5HQ4VliVA-bFHoaT40jl8NmVbrqrqiz8uh8iXkxERD8bNsipweun4qlgZo9Oh2gap9cQeiKL66qtOub4ObNjwhYDo4Bxj5tA5kI7Qk?purpose=fullsize)
+
+The user can:
+
+* Open files.
+
+* Use the terminal.
+
+* Start a conversation.
+
+* Ask an agent to investigate.
+
+* Create a plan.
+
+* Start autonomous execution.
+
+* Inspect changes.
+
+Everything belongs to the same project context.
+
+### Starting an agent task
+
+The user asks:
+
+"Investigate why our application crashes when loading large files. Fix the problem and add tests."
+
+The agent inspects the project and creates a plan.
+
+The user can review it, or allow the agent to continue according to their autonomy settings.
+
+The activity view shows what the agent is actually doing.
+
+### While the agent works
+
+The user can continue coding.
+
+They can:
+
+* Edit another file.
+
+* Open another conversation.
+
+* Switch to a different project.
+
+* Inspect the agent's progress.
+
+* Pause the task.
+
+* Change the requirements.
+
+The agent should adapt without losing useful work.
+
+### When the agent finishes
+
+The user gets:
+
+* A summary of the changes.
+
+* Files modified.
+
+* Commands executed.
+
+* Test results.
+
+* Verification evidence.
+
+* Any remaining issues.
+
+* A link to the project journal.
+
+No fake green success indicators.
+
+If tests failed, say they failed.
+
+If something was not verified, say it wasn't verified.
+
+The application should make the user feel informed, not overwhelmed.
+
+### 22\. What I would prioritize in the actual UI
+
+This is my recommended priority order.
+
+| Priority  | Feature                  | Reason                           |
+| --------- | ------------------------ | -------------------------------- |
+| Essential | IDE                      | Real development environment     |
+| Essential | Chat                     | Main human-agent interaction     |
+| Essential | Project switcher         | Organizes work                   |
+| Essential | Docking and layouts      | Flexible workspace               |
+| Essential | Agent activity           | Transparency                     |
+| Essential | Task view                | Makes autonomous work manageable |
+| Essential | Journal access           | Accountability                   |
+| Essential | Model configuration      | User control                     |
+| Essential | Permission requests      | Safety                           |
+| Essential | Settings                 | Customizability                  |
+| High      | Terminal integration     | Real development workflow        |
+| High      | Git and diffs            | Review and control               |
+| High      | Checkpoints and recovery | Long-running reliability         |
+| High      | Swarm management         | Multi-agent work                 |
+| Later     | Trace integration        | Project intelligence             |
+| Later     | Cyrrus integration       | Context engineering              |
+| Later     | ACP integrations         | External agents                  |
+| Later     | Extensions               | Ecosystem                        |
+
+We should avoid building every advanced control into the first release.
+
+But we must design the foundations so that those features can be added without rebuilding the application.
+
+### 23\. Decisions that still need research
+
+I don't want to hide the unresolved parts.
+
+These are the questions we still need to answer with evidence.
+
+| Question              | Current direction                                   |
+| --------------------- | --------------------------------------------------- |
+| Desktop foundation?   | Theia, pending prototype                            |
+| Agent runtime?        | Compare Theia AI and Pi                             |
+| Scheduler?            | Breezy-owned                                        |
+| Runner lifecycle?     | Independent of desktop UI                           |
+| Storage?              | SQLite initially                                    |
+| Event durability?     | Benchmark SQLite configurations                     |
+| Scratchpad format?    | Markdown plus harness-managed metadata              |
+| Sandboxing?           | Platform adapter architecture                       |
+| Worker isolation?     | Evaluate Git worktrees and other approaches         |
+| Swarm framework?      | Breezy-owned orchestration                          |
+| Context engine?       | Evaluate Cyrrus separately                          |
+| Project intelligence? | Evaluate Trace separately                           |
+| External agents?      | ACP adapter                                         |
+| UI design?            | Freebuff-inspired simplicity, customized for Breezy |
+| Bootstrap strategy?   | Requires approval before first commit               |
+
+There is another important design question: how much of the agent's internal reasoning should be exposed?
+
+My recommendation is to expose intent, actions, decisions, evidence and useful explanations, rather than trying to display private internal reasoning traces.
+
+Users need to understand what happened and why the system took an action. They don't need a raw stream of every internal thought.
+
+### 24\. What I think Breezy should absolutely get right
+
+If we get these things right, we will have a genuinely interesting product.
+
+1\. The UI should feel simple.
+
+A normal developer should be able to open Breezy and understand how to use it without reading documentation for an hour.
+
+2\. The engineering should be sophisticated.
+
+The user shouldn't have to see the scheduler, task graph, execution journal or recovery engine unless they want to.
+
+3\. Agents should be genuinely autonomous.
+
+Don't build a system that requires approval for every tiny operation. Give users meaningful control over boundaries.
+
+4\. Execution must be reliable.
+
+An agent should not lose everything because the desktop closed.
+
+5\. Transparency must be real.
+
+Every meaningful operation should be inspectable, with a durable history.
+
+6\. Customizability must be genuine.
+
+Don't make arbitrary product decisions permanent. Give users control over layouts, models, agent behaviour, permissions, orchestration and integrations.
+
+7\. Verification must matter.
+
+An agent saying "Done!" isn't proof that the task is finished.
+
+8\. We should build for real projects.
+
+The application should be useful for someone maintaining a large existing codebase, not just someone generating a small demo application.
+
+### 25\. My final recommendation: the actual v1
+
+I would keep the first meaningful Breezy Harness release focused on one complete experience.
+
+Breezy Harness v1
+
+Recommended scope
+
+### A real IDE + a capable autonomous agent
+
+A useful desktop development workspace with durable execution and human control.
+
+Include
+
+* Custom desktop application.
+
+* IDE and Chat.
+
+* Dockable, customizable layouts.
+
+* Project-aware single-agent execution.
+
+* Model/provider configuration.
+
+* Terminal and filesystem tools.
+
+* Central permission system.
+
+* Task planning and tracking.
+
+* Project Markdown journal.
+
+* Temporary execution scratchpad.
+
+* SQLite-backed durable state.
+
+* Background Runner.
+
+* Checkpoints and recovery.
+
+* Verification and evidence.
+
+* Windows and Linux support.
+
+* Basic/Advanced/Expert Settings.
+
+    Build next
+
+* Adaptive multi-agent orchestration.
+
+* Swarms and specialist teams.
+
+* Trace and Cyrrus integrations.
+
+* ACP and external agent support.
+
+* Extension ecosystem.
+
+I would rather release a smaller application that can reliably execute a substantial engineering task than a giant application with 30 impressive-looking features that don't work properly.
+
+### 26\. What happens next?
+
+We are currently at Phase 0, so I would proceed in this order:
+
+* Finish inspecting the relevant repositories and official technical documentation.
+
+* Compare Theia and Pi through actual small prototypes.
+
+* Test the desktop/Runner separation.
+
+* Test SQLite durability and interruption recovery.
+
+* Design the event journal and temporary scratchpad together.
+
+* Verify Windows and Linux feasibility.
+
+* Audit dependency licenses.
+
+* Produce an architecture decision document.
+
+* Establish the initial repository structure safely.
+
+* Start building the first working vertical slice.
+
+No merging or deployment without your approval.
+
+### One thing I want to emphasize
+
+I don't want us to lose sight of why we're building this.
+
+There are already plenty of AI coding applications. We don't need to make another one simply because we can.
+
+I want Breezy Harness to be a place where a developer can open a project, give an agent a genuinely difficult objective, let it work independently for hours, inspect what it has done, change the direction halfway through, and trust that the system can recover when something goes wrong.
+
+And I want the interface to feel so natural that the user doesn't have to think about all the engineering happening underneath.
+
+Simple on the surface. Serious underneath. Customizable throughout.
+
+That's the direction I'd commit to. ❤️
+
+One question before we eventually lock the visual design: Should Breezy's default workspace lean more toward a traditional IDE (editor-first), or a modern agent workspace (chat and task-first)?
+
+My recommendation is editor-first for the default project workspace, with Chat equally accessible and a saved chat-first layout available. That gives developers a familiar home without making agents feel like a secondary feature.
