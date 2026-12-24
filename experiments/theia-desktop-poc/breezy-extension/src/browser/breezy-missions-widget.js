@@ -5,6 +5,7 @@ import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service
 import { ChatAgentLocation, ChatService } from '@theia/ai-chat/lib/common';
 import { LanguageModelRegistry } from '@theia/ai-core/lib/common';
 import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
+import { BreezyWorkspaceBindings } from './breezy-workspace-binding.js';
 import { parseMissions, serializeMissions, MAX_MISSIONS } from './mission-store.js';
 
 const STORE_NAME = 'missions.json';
@@ -212,6 +213,7 @@ export class BreezyMissionsWidget extends Widget {
         this.busyIds.add(itemId);
         this.render();
         let runId = item.runId;
+        let boundSessionId;
         try {
             let snapshot = runId ? this.runSnapshots.get(runId) : undefined;
             if (!snapshot || TERMINAL_STATES.has(snapshot.status)) {
@@ -233,6 +235,8 @@ export class BreezyMissionsWidget extends Widget {
 
             let session = item.sessionId ? await this.chatService.getOrRestoreSession(item.sessionId) : undefined;
             if (!session) session = this.chatService.createSession(ChatAgentLocation.Panel, { focus: true });
+            boundSessionId = session.id;
+            BreezyWorkspaceBindings.bind(session.id, workspaceUri);
             const modelOverride = session.model.settings?.commonSettings?.modelId;
             const selectedModel = modelOverride
                 ? await this.languageModelRegistry.getLanguageModel(modelOverride)
@@ -260,7 +264,10 @@ export class BreezyMissionsWidget extends Widget {
                     : 'Work on this mission in the active workspace: ') + item.title,
                 displayText: item.title
             });
-            if (!invocation) throw new Error('The Breezy chat agent did not accept this mission.');
+            if (!invocation) {
+                BreezyWorkspaceBindings.clear(session.id);
+                throw new Error('The Breezy chat agent did not accept this mission.');
+            }
             const request = await invocation.requestCompleted;
             await this.saveMissionPatch(item.id, { runId, sessionId: session.id, requestId: request.id }, workspaceUri);
             this.status.textContent = 'Mission running in the Breezy chat session. Review its changes before completion.';
@@ -282,6 +289,7 @@ export class BreezyMissionsWidget extends Widget {
                 this.status.textContent = error instanceof Error ? error.message : 'Mission response failed.';
             });
         } catch (error) {
+            if (boundSessionId) BreezyWorkspaceBindings.clear(boundSessionId);
             try {
                 const current = runId ? this.runSnapshots.get(runId) : undefined;
                 if (current && ['created', 'planned', 'running', 'paused', 'waiting', 'replanning', 'verifying'].includes(current.status)) {
@@ -305,6 +313,7 @@ export class BreezyMissionsWidget extends Widget {
         try {
             if (item.sessionId && item.requestId) {
                 await this.chatService.cancelRequest(item.sessionId, item.requestId);
+                BreezyWorkspaceBindings.clear(item.sessionId);
             }
             const snapshot = await this.runnerClient.transitionMission(item.runId, 'cancelled', undefined, workspaceUri);
             await this.setRunSnapshot(snapshot, workspaceUri);
