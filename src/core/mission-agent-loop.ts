@@ -108,7 +108,7 @@ export class MissionAgentLoop {
       const key = `${payload.runId}:${payload.callId}`;
       if (event.type === "mission.tool-dispatch-started" && typeof payload.tool === "string") {
         pending.set(key, { runId: payload.runId, callId: payload.callId, tool: payload.tool });
-      } else if (event.type === "mission.tool-result") {
+      } else if (event.type === "mission.tool-result" || event.type === "mission.tool-dispatch-reconciled") {
         pending.delete(key);
       }
     }
