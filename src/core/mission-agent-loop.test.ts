@@ -30,14 +30,28 @@ describe("MissionAgentLoop", () => {
     }]);
     const loop = setup(model, { verify });
     const handle = await loop.start({ id: "mission-1", title: "Inspect project", objective: "Read README.md." });
-    expect((await handle.completion).status).toBe("completed");
+    expect((await handle.completion).status).toBe("verifying");
     expect(verify).toHaveBeenCalledOnce();
+    const reviewed = await loop.completeReview(handle.runId, {
+      id: "review-1", kind: "review", summary: "User reviewed the result.",
+      recordedAt: new Date().toISOString(),
+    });
+    expect(reviewed.status).toBe("completed");
     await loop.close();
   });
-  it("fails closed when verification returns no evidence", async () => {
+  it("waits for explicit user review even when automated evidence is unavailable", async () => {
     const loop = setup({ next: async () => ({ kind: "final", summary: "Done." }) }, { verify: async () => [] });
     const handle = await loop.start({ id: "mission-2", title: "Check", objective: "Check project." });
-    expect((await handle.completion).status).toBe("failed");
+    expect((await handle.completion).status).toBe("verifying");
+    await expect(loop.completeReview(handle.runId, {
+      id: "bad-review", kind: "manual", summary: "Not a review record.",
+      recordedAt: new Date().toISOString(),
+    })).rejects.toThrow(/explicit review/);
+    const completed = await loop.completeReview(handle.runId, {
+      id: "review-2", kind: "review", summary: "User inspected the result.",
+      recordedAt: new Date().toISOString(),
+    });
+    expect(completed.status).toBe("completed");
     await loop.close();
   });
   it("enforces tool-call limits before dispatch", async () => {
@@ -95,9 +109,13 @@ describe("MissionAgentLoop", () => {
       createId: () => "shared-run",
     });
     const handle = await loop.start({ id: "shared-mission", title: "Shared runtime", objective: "Inspect." });
-    expect((await handle.completion).status).toBe("completed");
+    expect((await handle.completion).status).toBe("verifying");
+    await loop.completeReview(handle.runId, {
+      id: "shared-review", kind: "review", summary: "Reviewed.",
+      recordedAt: new Date().toISOString(),
+    });
     await loop.close();
-    expect(sharedCoordinator.list().some(run => run.id === "shared-run")).toBe(true);
+    expect(sharedCoordinator.list().some(run => run.id === "shared-run" && run.status === "completed")).toBe(true);
     expect(close).not.toHaveBeenCalled();
     await baseCoordinator.close();
   });
