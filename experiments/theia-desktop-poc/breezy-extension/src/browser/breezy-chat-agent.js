@@ -63,6 +63,9 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
         this.workspaceService = workspaceService;
         this.chatService = chatService;
         this.activeRequests = new Map();
+        this.sessionListener = this.chatService.onSessionEvent(event => {
+            if (event.type === 'deleted') BreezyWorkspaceBindings.clear(event.sessionId);
+        });
         this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => {
             const roots = this.workspaceService.tryGetRoots();
             const activeWorkspaceUri = roots.length === 1 && roots[0].resource.scheme === 'file'
@@ -70,7 +73,6 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
             for (const [requestId, request] of this.activeRequests) {
                 if (request.workspaceUri !== activeWorkspaceUri) {
                     void this.chatService.cancelRequest(request.sessionId, requestId).catch(() => undefined);
-                    BreezyWorkspaceBindings.clear(request.sessionId);
                     this.activeRequests.delete(requestId);
                 }
             }
@@ -98,9 +100,10 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
             const currentWorkspaceUri = roots[0].resource.toString();
             const boundWorkspaceUri = BreezyWorkspaceBindings.get(context.model.id);
             if (boundWorkspaceUri && boundWorkspaceUri !== currentWorkspaceUri) {
-                throw new Error('The mission chat session is bound to a different project. Its request was cancelled.');
+                throw new Error('This chat session belongs to a different project. Switch back to that workspace or start a new chat.');
             }
             const workspaceUri = boundWorkspaceUri || currentWorkspaceUri;
+            BreezyWorkspaceBindings.bind(context.model.id, workspaceUri);
             const requestId = context.request.id;
             this.activeRequests.set(requestId, { sessionId: context.model.id, workspaceUri });
             const currentRoots = this.workspaceService.tryGetRoots();
@@ -115,7 +118,6 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
             const responseListener = response.onDidChange(() => {
                 if (response.isComplete) {
                     this.activeRequests.delete(requestId);
-                    BreezyWorkspaceBindings.clear(context.model.id);
                     responseListener.dispose();
                 }
             });
@@ -132,7 +134,6 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
             const currentWorkspaceUri = currentRoots.length === 1 && currentRoots[0].resource.scheme === 'file'
                 ? currentRoots[0].resource.toString() : undefined;
             if (boundWorkspaceUri && boundWorkspaceUri !== currentWorkspaceUri) {
-                BreezyWorkspaceBindings.clear(context.model.id);
                 void this.chatService.cancelRequest(context.model.id, context.request.id).catch(() => undefined);
                 throw error;
             }

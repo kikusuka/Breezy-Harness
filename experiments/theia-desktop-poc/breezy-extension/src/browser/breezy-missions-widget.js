@@ -265,7 +265,6 @@ export class BreezyMissionsWidget extends Widget {
                 displayText: item.title
             });
             if (!invocation) {
-                BreezyWorkspaceBindings.clear(session.id);
                 throw new Error('The Breezy chat agent did not accept this mission.');
             }
             const request = await invocation.requestCompleted;
@@ -289,7 +288,6 @@ export class BreezyMissionsWidget extends Widget {
                 this.status.textContent = error instanceof Error ? error.message : 'Mission response failed.';
             });
         } catch (error) {
-            if (boundSessionId) BreezyWorkspaceBindings.clear(boundSessionId);
             try {
                 const current = runId ? this.runSnapshots.get(runId) : undefined;
                 if (current && ['created', 'planned', 'running', 'paused', 'waiting', 'replanning', 'verifying'].includes(current.status)) {
@@ -313,7 +311,6 @@ export class BreezyMissionsWidget extends Widget {
         try {
             if (item.sessionId && item.requestId) {
                 await this.chatService.cancelRequest(item.sessionId, item.requestId);
-                BreezyWorkspaceBindings.clear(item.sessionId);
             }
             const snapshot = await this.runnerClient.transitionMission(item.runId, 'cancelled', undefined, workspaceUri);
             await this.setRunSnapshot(snapshot, workspaceUri);
