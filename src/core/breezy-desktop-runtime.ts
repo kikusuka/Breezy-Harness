@@ -10,6 +10,8 @@ import { createModelPerformanceTracker, type ModelOutcomeRecord } from "./model-
 import { deriveModelAdaptation, type AdaptationInput, type ModelAdaptation } from "./model-adaptation";
 import { createPermissionEnforcedRunnerGateway, type RunnerRequest } from "./runner-gateway";
 import { createRunnerProcessTransport } from "./runner-process-transport";
+import { MissionAgentLoop } from "./mission-agent-loop";
+import { createTheiaMissionModelAdapter, type TheiaLanguageModel, type TheiaCancellationSource } from "./theia-mission-model-adapter";
 
 export async function createBreezyDesktopRuntime(workspacePath: string, runnerEntry: string) {
   if (typeof workspacePath !== "string" || !path.isAbsolute(workspacePath)) {
@@ -34,6 +36,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
   if (process.versions["electron"]) env.ELECTRON_RUN_AS_NODE = "1";
   const host = new RunnerProcessHost({ workspaceRoot: root, runnerEntry, timeoutMs: 15000, env: Object.freeze(env) });
   const requestApprovalById = new Map<string, boolean>();
+  const missionLoops = new Map<string, MissionAgentLoop>();
   const gateway = createPermissionEnforcedRunnerGateway({
     transport: createRunnerProcessTransport(host),
     journal,
@@ -61,6 +64,92 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       } finally {
         requestApprovalById.delete(id);
       }
+    },
+    async startMission(input: {
+      runId: string; missionId: string; title: string; objective: string; modelId: string; sessionId: string;
+    }, model: TheiaLanguageModel, createCancellationSource: () => TheiaCancellationSource) {
+      if (!input || !input.runId || !input.missionId || !input.title || !input.objective || !input.sessionId) {
+        throw new Error("A mission ID, title, objective, run ID, and chat session are required.");
+      }
+      if (!model || model.id !== input.modelId || model.status?.status !== "ready") {
+        throw new Error("The exact selected Theia model is unavailable or not ready. No fallback was used.");
+      }
+      if (runCoordinator.get(input.runId)) throw new Error("This mission run already exists.");
+      const adapter = createTheiaMissionModelAdapter({ model, sessionId: input.sessionId, createCancellationSource });
+      const loop = new MissionAgentLoop({
+        journal, coordinator: runCoordinator, model: adapter,
+        createId: () => input.runId,
+        tools: {
+          async execute(call, signal) {
+            if (signal.aborted) throw new Error("Mission tool call was cancelled.");
+            const args = call.arguments && typeof call.arguments === "object" && !Array.isArray(call.arguments)
+              ? call.arguments as Record<string, unknown> : {};
+            const method = call.name === "breezy_list_files" ? "list"
+              : call.name === "breezy_read_file" ? "read"
+              : call.name === "breezy_write_file" ? "write"
+              : call.name === "breezy_run_command" ? "run" : undefined;
+            if (!method) throw new Error("Unsupported mission tool.");
+            const request = {
+              version: 1 as const, id: randomUUID(), method,
+              ...(typeof args.path === "string" ? { path: args.path } : {}),
+              ...(typeof args.content === "string" ? { content: args.content } : {}),
+              ...(typeof args.command === "string" ? { command: args.command } : {}),
+              ...(Array.isArray(args.args) && args.args.every(value => typeof value === "string") ? { args: args.args as string[] } : {}),
+            };
+            if (method === "write" || method === "run") {
+              throw new Error("This mission action requires an interactive approval flow that is not enabled yet. No operation was dispatched.");
+            }
+            const response = await gateway.execute(request);
+            if (!response.ok) throw new Error(response.error?.message ?? "Runner operation failed.");
+            return JSON.stringify(response.result);
+          },
+        },
+        verifier: {
+          async verify({ history, signal }) {
+            if (signal.aborted) throw new Error("Mission verification was cancelled.");
+            const results = history.filter(message => message.role === "tool");
+            const successful = results.filter(message => {
+              try { const value = JSON.parse(message.content) as unknown; return value !== null && typeof value === "object"; }
+              catch { return false; }
+            });
+            if (successful.length === 0) return [];
+            return [{
+              id: randomUUID(), kind: "runtime",
+              summary: `${successful.length} successful Runner read operation(s) were independently returned by the workspace runtime. This verifies access, not the correctness of an unexecuted change.`,
+              recordedAt: new Date().toISOString(),
+            }];
+          },
+        },
+      });
+      missionLoops.set(input.runId, loop);
+      const handle = await loop.start({ id: input.missionId, title: input.title, objective: input.objective });
+      return { runId: handle.runId, status: runCoordinator.get(handle.runId)?.status ?? "running" };
+    },
+    listUnresolvedToolDispatches() {
+      const pending = new Map<string, { runId: string; callId: string; tool: string }>();
+      for (const event of journal.snapshot()) {
+        const payload = event.payload && typeof event.payload === "object" ? event.payload as Record<string, unknown> : {};
+        if (typeof payload.runId !== "string" || typeof payload.callId !== "string") continue;
+        const key = payload.runId + ":" + payload.callId;
+        if (event.type === "mission.tool-dispatch-started" && typeof payload.tool === "string") {
+          pending.set(key, { runId: payload.runId, callId: payload.callId, tool: payload.tool });
+        } else if (event.type === "mission.tool-result") pending.delete(key);
+      }
+      return [...pending.values()];
+    },
+    async reviewMission(runId: string, summary?: string) {
+      const current = runCoordinator.get(runId);
+      if (!current || current.status !== "verifying") throw new Error("Only a verified mission awaiting review can be completed.");
+      const at = new Date().toISOString();
+      const evidence = { id: randomUUID(), kind: "review" as const, summary: summary?.trim() || "User reviewed the verified mission result.", recordedAt: at };
+      const completed = await runCoordinator.transition(runId, "completed", { at, evidence: [evidence] });
+      await journal.append("mission.user-reviewed", { runId, evidence }, at);
+      return completed;
+    },
+    async cancelMission(runId: string) {
+      const loop = missionLoops.get(runId);
+      if (!loop) throw new Error("This mission is not active in the current desktop process. It was not replayed.");
+      return loop.cancel(runId);
     },
     getModelAdaptation(input: Omit<AdaptationInput, "outcomes">): ModelAdaptation {
       return deriveModelAdaptation({
@@ -119,6 +208,8 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
     },
     async dispose() {
       try {
+        await Promise.allSettled([...missionLoops.values()].map(loop => loop.close()));
+        missionLoops.clear();
         await host.stop();
       } finally {
         await runCoordinator.close();
