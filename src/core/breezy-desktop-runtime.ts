@@ -87,7 +87,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
     listActivityEvents(limit = 100) {
       const boundedLimit = Number.isSafeInteger(limit) ? Math.max(1, Math.min(limit, 200)) : 100;
       return journal.snapshot().slice(-boundedLimit).reverse().map(record => {
-        const payload = record.payload && typeof record.payload === "object" ? record.payload as Record<string, any> : {};
+        const payload = record.payload && typeof record.payload === "object" ? record.payload as Record<string, unknown> : {};
         let summary: Record<string, unknown> = {};
         if (record.type.startsWith("permission.")) {
           const request = payload.request && typeof payload.request === "object" ? payload.request as Record<string, unknown> : {};
