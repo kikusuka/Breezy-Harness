@@ -149,9 +149,9 @@ export class MissionAgentLoop {
     const active = this.requireActive(runId);
     if (input !== undefined) active.userInput = text(input, this.maxMessageChars, "Mission input");
     const wake = active.resumeWaiter;
-    active.resumeWaiter = undefined;
     await this.append("mission.resumed", { runId, hasInput: input !== undefined });
     active.paused = false;
+    active.resumeWaiter = undefined;
     wake?.();
   }
 
