@@ -40,7 +40,7 @@ const allowedTransitions: Readonly<Record<RunStatus, readonly RunStatus[]>> = {
   planned: ["running", "failed", "cancelled"],
   running: ["paused", "waiting", "replanning", "verifying", "failed", "cancelled"],
   paused: ["running", "replanning", "failed", "cancelled"],
-  waiting: ["running", "replanning", "failed", "cancelled"],
+  waiting: ["running", "paused", "replanning", "failed", "cancelled"],
   replanning: ["running", "paused", "waiting", "failed", "cancelled"],
   verifying: ["completed", "replanning", "failed", "cancelled"],
   completed: [],
