@@ -8,7 +8,10 @@ export function isMission(value) {
         && typeof value.title === 'string' && value.title.trim().length > 0
         && value.title.length <= MAX_MISSION_TITLE_LENGTH
         && typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
-        && ['open', 'done'].includes(value.status);
+        && ['open', 'done'].includes(value.status)
+        && (value.runId === undefined || (typeof value.runId === 'string' && value.runId.length > 0))
+        && (value.sessionId === undefined || typeof value.sessionId === 'string')
+        && (value.requestId === undefined || typeof value.requestId === 'string');
 }
 
 export function parseMissions(serialized) {
