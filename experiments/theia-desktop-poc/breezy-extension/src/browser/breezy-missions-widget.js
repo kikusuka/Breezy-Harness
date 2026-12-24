@@ -33,6 +33,7 @@ export class BreezyMissionsWidget extends Widget {
         this.runtimeAvailable = false;
         this.currentWorkspaceUri = undefined;
         this.pausedRunIds = new Set();
+        this.cancelledRunIds = new Set();
         this.writeQueue = Promise.resolve();
         this.loadRevision = 0;
         this.busyIds = new Set();
@@ -298,6 +299,7 @@ export class BreezyMissionsWidget extends Widget {
             await this.saveMissionPatch(item.id, { runId, sessionId: session.id, requestId: request.id }, workspaceUri);
             this.status.textContent = 'Mission running in the Breezy chat session. Review its changes before completion.';
             void invocation.responseCompleted.then(async response => {
+                if (this.cancelledRunIds.has(runId) || this.pausedRunIds.has(runId)) return;
                 if (this.getWorkspaceUri() !== workspaceUri) {
                     await this.pauseMissionForWorkspaceChange(item, workspaceUri);
                     return;
@@ -312,6 +314,7 @@ export class BreezyMissionsWidget extends Widget {
                     this.status.textContent = 'Breezy finished its response. Inspect the result, then mark it reviewed to complete the mission.';
                 }
             }).catch(async error => {
+                if (this.cancelledRunIds.has(runId) || this.pausedRunIds.has(runId)) return;
                 try {
                     const failed = await this.runnerClient.transitionMission(runId, 'failed', undefined, workspaceUri);
                     await this.setRunSnapshot(failed, workspaceUri);
@@ -338,6 +341,7 @@ export class BreezyMissionsWidget extends Widget {
         const workspaceUri = this.getWorkspaceUri();
         if (!item || this.busyIds.has(itemId) || !item.runId || !this.runtimeAvailable || !workspaceUri) return;
         this.busyIds.add(itemId);
+        this.cancelledRunIds.add(item.runId);
         this.render();
         try {
             if (item.sessionId && item.requestId) {
