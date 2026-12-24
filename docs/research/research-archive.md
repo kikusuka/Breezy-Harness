@@ -444,3 +444,14 @@ At the end of every substantive Breezy session:
 8. Before starting a new architecture investigation, search this archive and linked documents first.
 
 The archive should reduce repeated research, not freeze the architecture. New evidence can supersede an old decision, but the old decision and its rationale should remain visible.
+
+
+## 17. Harness adapters and harness-specific model adaptation (2026-12-24)
+
+A new research note evaluates Hugging Face's RL-trained LoRA harness adapters. The central hypothesis is that a model can be more accurate and token/tool efficient when adapted inside the actual agent harness and task distribution it will use. Base model weights remain frozen; a small LoRA is trained against real harness trajectories.
+
+Hugging Face reported Qwen3.8-27B adapters for Pi, OpenCode and Hermes, including improvements on Terminal-Bench 2.1 and SWE-bench Pro. The results are author-reported and task/harness-specific; cross-harness comparisons are confounded by differences such as context compaction. Out-of-distribution AutomationBench results were close to base and did not establish general transfer. The authors also noted possible reasoning leakage in non-thinking trajectories and stressed verifier quality.
+
+**Breezy conclusion:** pursue a Breezy-specific adapter only after V1, stable tool/mission protocols, real privacy-conscious telemetry, deterministic tasks, and strong independent verifiers exist. Do not assume adapters trained for Pi/OpenCode/Hermes are optimized for Breezy. Training-time safeagents is defense-in-depth, not a replacement for Core permissions or Runner validation.
+
+Detailed analysis, metrics, caveats, staged experiment plan, safety constraints, and source links: [harness-adapters.md](./harness-adapters.md).
