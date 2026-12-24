@@ -19,6 +19,19 @@ export function readMissionTranscript(
   const messages: MissionTranscriptMessage[] = [];
   const seenToolCalls = new Set<string>();
   for (const record of records) {
+    if (record.type === "mission.tool-result" && record.payload && typeof record.payload === "object") {
+      const payload = record.payload as { runId?: unknown; callId?: unknown; output?: unknown; error?: unknown };
+      if (payload.runId !== runId || typeof payload.callId !== "string" || !payload.callId.trim()) continue;
+      if (seenToolCalls.has(payload.callId)) continue;
+      if (typeof payload.output === "string") {
+        messages.push(Object.freeze({ role: "tool", toolCallId: payload.callId, content: payload.output }));
+        seenToolCalls.add(payload.callId);
+      } else if (typeof payload.error === "string") {
+        messages.push(Object.freeze({ role: "tool", toolCallId: payload.callId, content: "Tool failed: " + payload.error }));
+        seenToolCalls.add(payload.callId);
+      }
+      continue;
+    }
     if (record.type !== "mission.message" || !record.payload || typeof record.payload !== "object") continue;
     const payload = record.payload as { runId?: unknown; message?: unknown };
     if (payload.runId !== runId || !payload.message || typeof payload.message !== "object") continue;
