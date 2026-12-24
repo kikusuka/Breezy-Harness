@@ -62,6 +62,6 @@ The desktop runtime exposes a dedicated `completeMissionReview()` RPC, and the w
 Remaining integration work includes:
 - Bind Theia's backend `LanguageModelRegistry` and invoke the exact session-selected model through `LanguageModel.request()`, without fallback.
 - Replace the widget's direct `ChatService.sendRequest()` mission execution with Core-owned `MissionAgentLoop` RPCs.
-- Implement structured transcript persistence and safe restart reconciliation, including unresolved tool dispatches that must never be replayed automatically.
+- Core mission-loop user/assistant messages and successful tool outputs are now journaled; the Missions view can inspect the recovered transcript after restart. Full loop rehydration and safe continuation are still missing. Unresolved tool dispatches must remain uncertain and must never be replayed automatically.
 - Verify the new Core-owned, one-time approval broker end to end, including timeout, restart, workspace-switch, and audit-failure behavior.
 - Add end-to-end desktop tests and run the integrated test suite before calling V1 complete.
