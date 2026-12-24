@@ -155,6 +155,24 @@ export class MissionAgentLoop {
     await this.append("mission.resumed", { runId, hasInput: input !== undefined });
   }
 
+  /** Complete a verified mission only after an explicit user review action. */
+  async review(runId: string, summary = "User reviewed the verified mission result."): Promise<RunSnapshot> {
+    const current = this.coordinator.get(runId);
+    if (!current || current.status !== "verifying") {
+      throw new Error("Only a mission awaiting review can be marked complete.");
+    }
+    const at = new Date().toISOString();
+    const evidence: RunEvidence = {
+      id: this.createId(),
+      kind: "review",
+      summary: text(summary, 2_000, "Review summary"),
+      recordedAt: at,
+    };
+    const completed = await this.coordinator.transition(runId, "completed", { at, evidence: [evidence] });
+    await this.append("mission.user-reviewed", { runId, evidence });
+    return completed;
+  }
+
   async redirect(runId: string, instruction: string): Promise<void> {
     const active = this.requireActive(runId);
     active.redirect = text(instruction, 4_000, "Redirect instruction");
@@ -219,9 +237,9 @@ export class MissionAgentLoop {
           });
           assertActive(active.controller.signal);
           if (!Array.isArray(evidence) || evidence.length === 0) throw new Error("Independent verification produced no evidence.");
-          const completed = await this.coordinator.transition(runId, "completed", { evidence });
-          await this.append("mission.completed", { runId, summary, evidence });
-          return completed;
+          const verifying = await this.coordinator.transition(runId, "verifying", { evidence });
+          await this.append("mission.awaiting-review", { runId, summary, evidence });
+          return verifying;
         }
         if (response.kind !== "tool_calls" || !Array.isArray(response.calls) || response.calls.length === 0) {
           throw new Error("The model returned an invalid mission turn.");
