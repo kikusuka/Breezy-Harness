@@ -127,7 +127,7 @@ export class BreezyWorkspaceWidget extends Widget {
 
         const boundary = document.createElement('div');
         boundary.className = 'breezy-workspace-boundary';
-        boundary.textContent = 'Workspace tools use Core and Runner. File writes require one-time approval; one local folder is supported.';
+        boundary.textContent = 'Workspace tools use Core and Runner. Writes and declared project checks require one-time approval; arbitrary shell commands are disabled.';
         this.content.appendChild(boundary);
 
         this.node.appendChild(this.content);
