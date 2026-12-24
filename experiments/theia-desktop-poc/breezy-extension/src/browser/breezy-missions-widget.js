@@ -31,6 +31,8 @@ export class BreezyMissionsWidget extends Widget {
         this.items = [];
         this.runSnapshots = new Map();
         this.runtimeAvailable = false;
+        this.currentWorkspaceUri = undefined;
+        this.pausedRunIds = new Set();
         this.writeQueue = Promise.resolve();
         this.loadRevision = 0;
         this.busyIds = new Set();
@@ -77,9 +79,33 @@ export class BreezyMissionsWidget extends Widget {
         this.content.appendChild(this.list);
         this.node.appendChild(this.content);
 
-        this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => { void this.load(); });
+        this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => { void this.handleWorkspaceChange(); });
         this.disposed.connect(() => this.workspaceListener.dispose());
         void this.load();
+    }
+
+    async handleWorkspaceChange() {
+        const previousWorkspaceUri = this.currentWorkspaceUri;
+        const nextWorkspaceUri = this.getWorkspaceUri();
+        if (previousWorkspaceUri && previousWorkspaceUri !== nextWorkspaceUri) {
+            for (const item of this.items) {
+                const snapshot = item.runId ? this.runSnapshots.get(item.runId) : undefined;
+                if (snapshot?.status === 'running') {
+                    await this.pauseMissionForWorkspaceChange(item, previousWorkspaceUri);
+                }
+            }
+        }
+        await this.load();
+    }
+
+    async pauseMissionForWorkspaceChange(item, workspaceUri) {
+        if (!item.runId || this.pausedRunIds.has(item.runId)) return;
+        this.pausedRunIds.add(item.runId);
+        try {
+            await this.runnerClient.transitionMission(item.runId, 'paused', undefined, workspaceUri);
+        } catch {
+            // A process restart also recovers any durable run left in running state.
+        }
     }
 
     getWorkspaceUri() {
@@ -98,6 +124,7 @@ export class BreezyMissionsWidget extends Widget {
         const revision = ++this.loadRevision;
         const uri = this.getStoreUri();
         const workspaceUri = this.getWorkspaceUri();
+        this.currentWorkspaceUri = workspaceUri;
         if (!uri || !workspaceUri) {
             this.items = [];
             this.runSnapshots.clear();
@@ -269,6 +296,10 @@ export class BreezyMissionsWidget extends Widget {
             await this.saveMissionPatch(item.id, { runId, sessionId: session.id, requestId: request.id }, workspaceUri);
             this.status.textContent = 'Mission running in the Breezy chat session. Review its changes before completion.';
             void invocation.responseCompleted.then(async response => {
+                if (this.getWorkspaceUri() !== workspaceUri) {
+                    await this.pauseMissionForWorkspaceChange(item, workspaceUri);
+                    return;
+                }
                 if (response.isError) {
                     const failed = await this.runnerClient.transitionMission(runId, 'failed', undefined, workspaceUri);
                     await this.setRunSnapshot(failed, workspaceUri);

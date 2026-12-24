@@ -13,19 +13,25 @@ class BreezyRunnerServiceImpl {
     constructor(workspaceServer) {
         this.workspaceServer = workspaceServer;
         this.runtimes = new Map();
+        this.trustedWorkspaceUris = new Set();
     }
-    async getWorkspaceRoot(expectedWorkspaceUri) {
+    async getWorkspaceRoot(expectedWorkspaceUri, allowInactive = false) {
         const uriString = await this.workspaceServer.getMostRecentlyUsedWorkspace();
         if (!uriString) throw new Error("Open a local project folder before using Breezy workspace tools.");
         if (typeof expectedWorkspaceUri !== "string" || !expectedWorkspaceUri.trim()) {
             throw new Error("Breezy requests must be pinned to the workspace that initiated them.");
         }
-        const uri = new URI(uriString);
-        if (uri.toString() !== new URI(expectedWorkspaceUri).toString()) {
-            throw new Error("The active workspace changed while this Breezy operation was pending. Retry from the current project.");
+        const activeUri = new URI(uriString);
+        const requestedUri = new URI(expectedWorkspaceUri);
+        if (activeUri.toString() !== requestedUri.toString()) {
+            if (!allowInactive || !this.trustedWorkspaceUris.has(requestedUri.toString())) {
+                throw new Error("The active workspace changed while this Breezy operation was pending. Retry from the originating project.");
+            }
+        } else {
+            this.trustedWorkspaceUris.add(activeUri.toString());
         }
-        if (uri.scheme !== "file") throw new Error("Remote workspaces are not enabled for Breezy Runner yet.");
-        const root = uri.path.fsPath();
+        if (requestedUri.scheme !== "file") throw new Error("Remote workspaces are not enabled for Breezy Runner yet.");
+        const root = requestedUri.path.fsPath();
         if (!(await lstat(root)).isDirectory()) {
             throw new Error("Breezy Runner currently requires one local folder, not a multi-root workspace file.");
         }
@@ -47,7 +53,8 @@ class BreezyRunnerServiceImpl {
         return runtime.createMission(id, options);
     }
     async transitionMission(id, nextStatus, options, expectedWorkspaceUri) {
-        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const allowInactive = nextStatus === "paused" || nextStatus === "cancelled";
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, allowInactive);
         const runtime = await this.getRuntime(root);
         return runtime.transitionMission(id, nextStatus, options);
     }
