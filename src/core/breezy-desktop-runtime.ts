@@ -68,7 +68,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
           }).catch(() => undefined).finally(() => resolve(false));
         }, 120_000);
         pendingApprovals.set(request.id, {
-          request: { id: request.id, capability: request.capability, resource: request.resource, projectId: request.projectId },
+          request: { id: request.id, capability: request.capability, resource: request.resource, projectId: request.projectId ?? projectId },
           resolve, expiresAt, timer,
         });
       });
