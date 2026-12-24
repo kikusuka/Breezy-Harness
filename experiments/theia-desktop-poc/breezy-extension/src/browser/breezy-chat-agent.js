@@ -107,9 +107,9 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
             const requestId = context.request.id;
             this.activeRequests.set(requestId, { sessionId: context.model.id, workspaceUri });
             const currentRoots = this.workspaceService.tryGetRoots();
-            const currentWorkspaceUri = currentRoots.length === 1 && currentRoots[0].resource.scheme === 'file'
+            const recheckedWorkspaceUri = currentRoots.length === 1 && currentRoots[0].resource.scheme === 'file'
                 ? currentRoots[0].resource.toString() : undefined;
-            if (currentWorkspaceUri !== workspaceUri) {
+            if (recheckedWorkspaceUri !== workspaceUri) {
                 this.activeRequests.delete(requestId);
                 void this.chatService.cancelRequest(context.model.id, requestId).catch(() => undefined);
                 throw new Error('The workspace changed before Breezy could prepare this request.');
