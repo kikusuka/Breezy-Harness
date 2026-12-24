@@ -367,14 +367,11 @@ export class BreezyMissionsWidget extends Widget {
         this.render();
         try {
             const now = new Date().toISOString();
-            const completed = await this.runnerClient.transitionMission(item.runId, 'completed', {
-                at: now,
-                evidence: [{
-                    id: globalThis.crypto.randomUUID(),
-                    kind: 'review',
-                    summary: 'User reviewed the mission output and workspace changes.',
-                    recordedAt: now
-                }]
+            const completed = await this.runnerClient.completeMissionReview(item.runId, {
+                id: globalThis.crypto.randomUUID(),
+                kind: 'review',
+                summary: 'User reviewed the mission output and workspace changes.',
+                recordedAt: now
             }, workspaceUri);
             await this.setRunSnapshot(completed, workspaceUri);
             await this.saveMissionPatch(item.id, { status: 'done' }, workspaceUri);
