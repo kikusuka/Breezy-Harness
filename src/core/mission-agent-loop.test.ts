@@ -73,6 +73,27 @@ describe("MissionAgentLoop", () => {
     expect(observed?.aborted).toBe(true);
     await loop.close();
   });
+  it("journals tool-dispatch intent before invoking a side-effecting tool", async () => {
+    const journal = createJournal();
+    const order: string[] = [];
+    const loop = new MissionAgentLoop({
+      journal,
+      model: { next: async () => ({ kind: "tool_calls", calls: [
+        { id: "call-intent", name: "write_file", arguments: { path: "note.txt", content: "hello" } },
+      ] }) },
+      tools: { execute: async () => { order.push("dispatch"); return "written"; } },
+      verifier: { verify: async () => [{ id: "verified", kind: "test", summary: "The write was independently checked.", recordedAt: new Date(Date.now() - 100).toISOString() }] },
+      createId: () => "run-intent",
+      maxTurns: 1,
+    });
+    const handle = await loop.start({ id: "mission-intent", title: "Write note", objective: "Write note.txt." });
+    await handle.completion;
+    const events = journal.snapshot().map(event => event.type);
+    expect(events.indexOf("mission.tool-dispatch-started")).toBeGreaterThan(-1);
+    expect(events.indexOf("mission.tool-dispatch-started")).toBeLessThan(events.indexOf("mission.tool-result"));
+    expect(order).toEqual(["dispatch"]);
+    await loop.close();
+  });
   it("rejects invalid mission input", async () => {
     const loop = setup({ next: async () => ({ kind: "final", summary: "ok" }) });
     await expect(loop.start({ id: "m", title: " ", objective: "x" })).rejects.toThrow(/Mission title/);
