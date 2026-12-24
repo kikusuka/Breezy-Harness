@@ -26,7 +26,9 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
   const runCoordinator = createDurableRunCoordinator(journal);
   // A process restart must not leave an old run falsely marked as actively running.
   for (const run of runCoordinator.list()) {
-    if (run.status === "running") await runCoordinator.transition(run.id, "paused");
+    if (run.status === "running" || run.status === "waiting" || run.status === "replanning") {
+      await runCoordinator.transition(run.id, "paused");
+    }
   }
   const env: Record<string, string> = {};
   for (const key of ["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR"]) {
