@@ -48,6 +48,7 @@ The activity view receives sanitized event summaries from Core. It does not read
 ## Current limitations
 
 - Task classification and complexity estimation are heuristic, not a learned classifier.
+- V1 execution is limited to one local project folder and one active mission model at a time. Multi-repository, multi-agent, and adaptive-layout controls are saved preferences only; they do not enable those execution modes yet.
 - Context budgeting is advisory; hard context compaction/pruning remains future work.
 - Theia 1.78 does not provide a universal explicit tool-capability flag for every provider/model. Unknown support is therefore treated conservatively.
 - Runtime evidence proves that a Runner operation succeeded; it does not prove semantic correctness of the overall task. User review remains mandatory.
