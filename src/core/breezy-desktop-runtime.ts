@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, realpath, lstat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { RunnerProcessHost } from "../../experiments/runner-prototype/runner-process-host.mjs";
+import { RunnerProcessHost, createRunnerEnvironment } from "../../experiments/runner-prototype/runner-process-host.mjs";
 import { createPermissionEnforcedRunnerGateway, type RunnerRequest } from "./runner-gateway";
 import { createRunnerProcessTransport } from "./runner-process-transport";
 export async function createBreezyDesktopRuntime(workspacePath: string, runnerEntry: string) {
@@ -12,7 +12,9 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
  const auditDir=path.join(os.homedir(),".breezy-harness","audit");await mkdir(auditDir,{recursive:true,mode:0o700});
  const auditPath=path.join(auditDir,projectId+".jsonl");
  const journal={async append(type:string,payload:unknown){const h=await open(auditPath,"a",0o600);try{await h.writeFile(JSON.stringify({type,payload,at:new Date().toISOString()})+"\n","utf8");await h.sync();}finally{await h.close();}return {durable:true};}};
- const host=new RunnerProcessHost({workspaceRoot:root,runnerEntry,timeoutMs:15000});
+ const env={...createRunnerEnvironment(),...(process.versions.electron?{ELECTRON_RUN_AS_NODE:"1"}:{})};
+ const host=new RunnerProcessHost({workspaceRoot:root,runnerEntry,timeoutMs:15000,env});
+ const requestApprovalById=new Map<string,boolean>();
  const gateway=createPermissionEnforcedRunnerGateway({transport:createRunnerProcessTransport(host),journal,context:{projectId},
   getPolicies:()=>[
    {id:"workspace-read",capability:"workspace.read",resource:"*",effect:"allow",scope:"project",projectId},
@@ -21,7 +23,6 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
   ],
   requestApproval:async request=>requestApprovalById.get(request.id)===true
  });
- const requestApprovalById=new Map<string,boolean>();
  return Object.freeze({
   async execute(input:{method:RunnerRequest["method"];path?:string;content?:string;command?:string;args?:string[];approved?:boolean}){
    const id=randomUUID();requestApprovalById.set(id,input.approved===true);
