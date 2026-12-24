@@ -102,6 +102,27 @@ describe("MissionAgentLoop", () => {
     expect(order).toEqual(["dispatch"]);
     await loop.close();
   });
+  it("pauses a waiting mission for workspace changes and resumes it explicitly", async () => {
+    const loop = new MissionAgentLoop({
+      journal: createJournal(),
+      model: { next: vi.fn()
+        .mockResolvedValueOnce({ kind: "needs_input", question: "Which target should I use?" })
+        .mockResolvedValueOnce({ kind: "final", summary: "Completed with the supplied target." }) },
+      tools: { execute: async () => "unused" },
+      verifier: { verify: async () => [{ id: "evidence", kind: "test", summary: "Checked.", recordedAt: new Date().toISOString() }] },
+      createId: () => "run-pause-waiting",
+    });
+    const handle = await loop.start({ id: "mission-pause-waiting", title: "Wait", objective: "Need one detail." });
+    for (let attempt = 0; attempt < 20 && loop.get(handle.runId)?.status !== "waiting"; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    expect(loop.get(handle.runId)?.status).toBe("waiting");
+    await loop.pause(handle.runId);
+    expect(loop.get(handle.runId)?.status).toBe("paused");
+    await loop.resume(handle.runId, "Use the current project.");
+    expect((await handle.completion).status).toBe("verifying");
+    await loop.close();
+  });
   it("rejects duplicate tool call IDs before a second dispatch", async () => {
     const execute = vi.fn(async () => "first result");
     const loop = new MissionAgentLoop({
