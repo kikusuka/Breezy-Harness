@@ -54,6 +54,39 @@ describe("MissionAgentLoop", () => {
     expect(completed.status).toBe("completed");
     await loop.close();
   });
+  it("persists user, assistant, and tool output as mission transcript events", async () => {
+    const records: Array<{ sequence: number; type: string; payload: unknown }> = [];
+    const journal: RunEventJournal = {
+      async append(type, payload) {
+        const record = { sequence: records.length + 1, type, payload };
+        records.push(record);
+        return record;
+      },
+      snapshot: () => [...records],
+      async close() {},
+    };
+    const loop = new MissionAgentLoop({
+      journal,
+      model: { next: vi.fn()
+        .mockResolvedValueOnce({ kind: "tool_calls", calls: [{ id: "call-transcript", name: "read_file", arguments: {} }] })
+        .mockResolvedValueOnce({ kind: "final", summary: "File inspected." }) },
+      tools: { execute: async () => "file contents" },
+      verifier: { verify: async () => [] },
+      createId: () => "transcript-run",
+    });
+    const handle = await loop.start({ id: "transcript-mission", title: "Inspect", objective: "Read the file." });
+    expect((await handle.completion).status).toBe("verifying");
+    const messages = records.filter(record => record.type === "mission.message");
+    expect(messages.map(record => (record.payload as { message: { role: string; content: string } }).message)).toEqual([
+      { role: "user", content: "Read the file." },
+      { role: "assistant", content: '[{"id":"call-transcript","name":"read_file","arguments":{}}]' },
+      { role: "assistant", content: "File inspected." },
+    ]);
+    expect(records.some(record => record.type === "mission.tool-dispatch.result"
+      && (record.payload as { output?: string }).output === "file contents")).toBe(true);
+    await loop.close();
+  });
+
   it("enforces tool-call limits before dispatch", async () => {
     const execute = vi.fn(async () => "ok");
     const loop = new MissionAgentLoop({
