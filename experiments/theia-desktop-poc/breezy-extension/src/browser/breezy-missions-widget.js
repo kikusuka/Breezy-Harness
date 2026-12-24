@@ -250,6 +250,9 @@ export class BreezyMissionsWidget extends Widget {
                 modelId: selectedModel.id,
                 taskKind
             }, workspaceUri);
+            if (item.sessionId && item.requestId && snapshot.status === 'running') {
+                await this.chatService.cancelRequest(item.sessionId, item.requestId).catch(() => undefined);
+            }
             this.chatService.setActiveSession(session.id, { focus: true });
             const invocation = await this.chatService.sendRequest(session.id, {
                 text: '@Breezy ' + (item.sessionId
