@@ -31,6 +31,7 @@ export class BreezyMissionsWidget extends Widget {
         this.items = [];
         this.runSnapshots = new Map();
         this.runDetails = new Map();
+        this.runTranscripts = new Map();
         this.runtimeAvailable = false;
         this.currentWorkspaceUri = undefined;
         this.pausedRunIds = new Set();
@@ -157,6 +158,8 @@ export class BreezyMissionsWidget extends Widget {
                 const detailRuns = runs.filter(run => ['verifying', 'waiting', 'failed', 'completed'].includes(run.status));
                 const details = await Promise.all(detailRuns.map(run => this.runnerClient.getMissionDetails(run.id, workspaceUri).catch(() => undefined)));
                 detailRuns.forEach((run, index) => { if (details[index]) this.runDetails.set(run.id, details[index]); });
+                const transcripts = await Promise.all(detailRuns.map(run => this.runnerClient.listMissionTranscript(run.id, workspaceUri).catch(() => undefined)));
+                detailRuns.forEach((run, index) => { if (transcripts[index]) this.runTranscripts.set(run.id, transcripts[index]); });
                 this.unresolvedDispatches = await this.runnerClient.listUnresolvedToolDispatches(workspaceUri).catch(() => []);
                 this.runtimeAvailable = true;
                 this.status.textContent = this.unresolvedDispatches.length
@@ -321,6 +324,8 @@ export class BreezyMissionsWidget extends Widget {
             if (!snapshot) return;
             const details = await this.runnerClient.getMissionDetails(runId, workspaceUri).catch(() => undefined);
             if (details) this.runDetails.set(runId, details);
+            const transcript = await this.runnerClient.listMissionTranscript(runId, workspaceUri).catch(() => undefined);
+            if (transcript) this.runTranscripts.set(runId, transcript);
             this.runSnapshots.set(runId, snapshot);
             this.render();
             if (['verifying', 'waiting', 'completed', 'failed', 'cancelled', 'paused'].includes(snapshot.status)) {
@@ -466,6 +471,25 @@ export class BreezyMissionsWidget extends Widget {
                 summary.className = 'breezy-mission-summary';
                 summary.textContent = detailText;
                 details.appendChild(summary);
+            }
+            const transcript = item.runId ? this.runTranscripts.get(item.runId) : undefined;
+            if (Array.isArray(transcript) && transcript.length) {
+                const disclosure = document.createElement('details');
+                disclosure.className = 'breezy-mission-transcript';
+                const label = document.createElement('summary');
+                label.textContent = 'Conversation transcript · ' + transcript.length + ' messages';
+                disclosure.appendChild(label);
+                for (const message of transcript.slice(-50)) {
+                    const line = document.createElement('p');
+                    line.className = 'breezy-mission-transcript-message';
+                    const role = document.createElement('strong');
+                    role.textContent = message.role;
+                    const content = document.createElement('span');
+                    content.textContent = message.content.length > 3000 ? message.content.slice(0, 3000) + '…' : message.content;
+                    line.append(role, content);
+                    disclosure.appendChild(line);
+                }
+                details.appendChild(disclosure);
             }
             const actions = document.createElement('div');
             actions.className = 'breezy-mission-actions';
