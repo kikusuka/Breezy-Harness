@@ -17,13 +17,12 @@ class BreezyRunnerServiceImpl {
     }
     async getWorkspaceRoot(expectedWorkspaceUri, allowInactive = false) {
         const uriString = await this.workspaceServer.getMostRecentlyUsedWorkspace();
-        if (!uriString) throw new Error("Open a local project folder before using Breezy workspace tools.");
         if (typeof expectedWorkspaceUri !== "string" || !expectedWorkspaceUri.trim()) {
             throw new Error("Breezy requests must be pinned to the workspace that initiated them.");
         }
-        const activeUri = new URI(uriString);
+        const activeUri = uriString ? new URI(uriString) : undefined;
         const requestedUri = new URI(expectedWorkspaceUri);
-        if (activeUri.toString() !== requestedUri.toString()) {
+        if (!activeUri || activeUri.toString() !== requestedUri.toString()) {
             if (!allowInactive || !this.trustedWorkspaceUris.has(requestedUri.toString())) {
                 throw new Error("The active workspace changed while this Breezy operation was pending. Retry from the originating project.");
             }
