@@ -25,7 +25,7 @@ describe("denyUnresolvedApprovalsOnStartup", () => {
     ]);
     const result = await denyUnresolvedApprovalsOnStartup(journal, () => "2026-12-24T00:00:00.000Z");
     expect(result).toEqual(["b"]);
-    expect(records.at(-1)).toMatchObject({
+    expect(records[records.length - 1]).toMatchObject({
       type: "permission.approval-resolved",
       payload: {
         requestId: "b",
