@@ -37,7 +37,7 @@ Starting a mission creates a durable run and hands it to Core's bounded `Mission
 
 Workspace writes and diagnostic commands create a durable approval request and wait for a one-operation user decision. Writes are read back and compared with the requested content; diagnostic commands require exit code 0. File reads and directory listings record successful runtime evidence. The mission enters `verifying` only when the independent runtime verifier has evidence. The user must inspect the result and explicitly review it before Core records `completed`. A mission that asks for input pauses in `waiting` until the user answers. Cancellation aborts the model request and any pending approval.
 
-On application restart, runs left in `running`, `waiting`, or `replanning` are moved to `paused`. Dispatch intents without a matching result are shown as uncertain and are never replayed automatically. The user inspects the workspace, records whether each interrupted operation took effect, and that recovery note is included in the next attempt. The current V1 does not restore the in-memory model transcript, so it starts a new attempt rather than pretending to resume the old one.
+On application restart, runs left in `running`, `waiting`, or `replanning` are moved to `paused`. Dispatch intents without a matching result are shown as uncertain and are never replayed automatically. The user inspects the workspace, records whether each interrupted operation took effect, and that recovery note is included in the next attempt. User, assistant, and successful tool messages are journaled and reconstructed in the Missions view for inspection after restart. The in-memory model execution itself is not rehydrated: continuing work starts a new attempt from the current workspace and explicit recovery notes, never by silently replaying an interrupted model/tool sequence.
 
 ## Workspace boundary
 
@@ -51,5 +51,6 @@ The activity view receives sanitized event summaries from Core. It does not read
 - Context budgeting is advisory; hard context compaction/pruning remains future work.
 - Theia 1.78 does not provide a universal explicit tool-capability flag for every provider/model. Unknown support is therefore treated conservatively.
 - Runtime evidence proves that a Runner operation succeeded; it does not prove semantic correctness of the overall task. User review remains mandatory.
-- Mission transcript/history is not reconstructed after a desktop restart. Uncertain tool dispatches require explicit user reconciliation; no automatic replay is attempted.
+- Mission transcripts are reconstructed for inspection after restart, but the active model loop is not resumed in-place. Uncertain tool dispatches require explicit user reconciliation; no automatic replay is attempted.
+- Approval requests left unanswered by a process restart are durably recorded as denied before the runtime accepts new work.
 - Runner remains a restricted child-process prototype, not an OS-level sandbox. Commands are limited to the exact `node --version` and `git --version` diagnostics; arbitrary shell execution is not enabled.
