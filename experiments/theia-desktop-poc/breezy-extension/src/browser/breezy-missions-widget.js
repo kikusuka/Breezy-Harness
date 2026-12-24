@@ -37,6 +37,7 @@ export class BreezyMissionsWidget extends Widget {
         this.writeQueue = Promise.resolve();
         this.loadRevision = 0;
         this.busyIds = new Set();
+        this.approvals = [];
         this.id = BreezyMissionsWidget.ID;
         this.title.label = 'Missions';
         this.title.caption = 'Durable project missions';
@@ -75,6 +76,9 @@ export class BreezyMissionsWidget extends Widget {
         this.status.className = 'breezy-missions-status';
         this.status.setAttribute('role', 'status');
         this.content.appendChild(this.status);
+        this.approvalSection = document.createElement('section');
+        this.approvalSection.className = 'breezy-mission-approvals';
+        this.content.appendChild(this.approvalSection);
         this.list = document.createElement('div');
         this.list.className = 'breezy-missions-list';
         this.content.appendChild(this.list);
@@ -82,6 +86,8 @@ export class BreezyMissionsWidget extends Widget {
 
         this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => { void this.handleWorkspaceChange(); });
         this.disposed.connect(() => this.workspaceListener.dispose());
+        this.approvalPoll = setInterval(() => { void this.refreshApprovals(); }, 1500);
+        this.disposed.connect(() => clearInterval(this.approvalPoll));
         void this.load();
     }
 
@@ -162,6 +168,45 @@ export class BreezyMissionsWidget extends Widget {
             this.status.textContent = error instanceof Error ? error.message : 'Could not read project missions.';
         }
         this.render();
+    }
+
+    async refreshApprovals() {
+        const workspaceUri = this.getWorkspaceUri();
+        if (!workspaceUri || !this.runtimeAvailable) { this.approvals = []; this.renderApprovals(); return; }
+        try { this.approvals = await this.runnerClient.listPendingApprovals(workspaceUri); this.renderApprovals(); }
+        catch { /* Core denies unanswered approvals when they expire. */ }
+    }
+
+    async resolveApproval(id, approved) {
+        const workspaceUri = this.getWorkspaceUri();
+        if (!workspaceUri) return;
+        try {
+            await this.runnerClient.resolveApproval(id, approved, workspaceUri);
+            await this.refreshApprovals();
+            this.status.textContent = approved ? 'Operation approved once.' : 'Operation denied.';
+        } catch (error) { this.status.textContent = error instanceof Error ? error.message : 'Could not resolve approval.'; }
+    }
+
+    renderApprovals() {
+        this.approvalSection.replaceChildren();
+        if (!this.approvals.length) return;
+        const heading = document.createElement('h3');
+        heading.textContent = 'Approval requests';
+        this.approvalSection.appendChild(heading);
+        for (const request of this.approvals) {
+            const row = document.createElement('article');
+            row.className = 'breezy-mission-approval';
+            const description = document.createElement('p');
+            description.textContent = request.capability + ': ' + request.resource;
+            const approve = document.createElement('button');
+            approve.type = 'button'; approve.textContent = 'Approve once';
+            approve.addEventListener('click', () => { void this.resolveApproval(request.id, true); });
+            const deny = document.createElement('button');
+            deny.type = 'button'; deny.textContent = 'Deny';
+            deny.addEventListener('click', () => { void this.resolveApproval(request.id, false); });
+            row.append(description, approve, deny);
+            this.approvalSection.appendChild(row);
+        }
     }
 
     async persist(uri, snapshot) {
