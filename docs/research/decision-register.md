@@ -74,3 +74,12 @@ Append one dated entry after each substantial work session:
 ```
 
 Do not backfill missing historical conversations as if they were observed. If a session cannot be reconstructed from retained chat or repository evidence, label it as an archive gap.
+
+
+## 10. Harness adapters
+
+| Topic | Current position | Status | Evidence / source |
+|---|---|---|---|
+| Harness adapters | Future Breezy-specific LoRA/RL adaptation may improve model efficiency inside Breezy's own harness | RESEARCHED / DEFERRED UNTIL AFTER V1 | [harness-adapters.md](./harness-adapters.md); Hugging Face 2026-11-20 blog |
+| Mission telemetry | Versioned, privacy-conscious tool/mission/verifier telemetry is a prerequisite for future adapter training | PROPOSED FOR CORE DESIGN | [harness-adapters.md](./harness-adapters.md) |
+| Training safety | safeagents-style monitors can add defense-in-depth during training but never replace Core/Runner authority | PRINCIPLE AGREED | [harness-adapters.md](./harness-adapters.md) |
