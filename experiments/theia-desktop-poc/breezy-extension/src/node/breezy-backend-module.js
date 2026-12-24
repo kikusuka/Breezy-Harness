@@ -95,6 +95,11 @@ class BreezyRunnerServiceImpl {
         const runtime = await this.getRuntime(root);
         return runtime.reviewMission(runId, summary);
     }
+    async pauseMission(runId, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.pauseMission(runId);
+    }
     async resumeMission(runId, input, expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
