@@ -68,7 +68,6 @@ function assertActive(signal: AbortSignal): void {
 export class MissionAgentLoop {
   private readonly coordinator: DurableRunCoordinator;
   private readonly journal: RunEventJournal;
-  private readonly journal: RunEventJournal;
   private readonly model: MissionModel;
   private readonly tools: MissionToolExecutor;
   private readonly verifier: MissionVerifier;
@@ -214,7 +213,8 @@ export class MissionAgentLoop {
           assertActive(active.controller.signal);
           const id = text(call.id, 128, "Tool call ID");
           const name = text(call.name, 128, "Tool name");
-          const output = text(await this.tools.execute({ ...call, id, name }, active.controller.signal), this.maxMessageChars, "Tool output");
+          const output = await this.tools.execute({ ...call, id, name }, active.controller.signal);
+          if (typeof output !== "string" || output.length > this.maxMessageChars) throw new Error("Tool output must be a string within the configured message limit.");
           assertActive(active.controller.signal);
           active.toolCalls++;
           active.history.push({ role: "tool", toolCallId: id, content: output });
