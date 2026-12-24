@@ -14,7 +14,8 @@ export function isMission(value) {
         && (value.requestId === undefined || typeof value.requestId === 'string')
         && (value.providerId === undefined || (typeof value.providerId === 'string' && value.providerId.length > 0))
         && (value.modelId === undefined || (typeof value.modelId === 'string' && value.modelId.length > 0))
-        && (value.taskKind === undefined || ['coding', 'analysis', 'research', 'structured'].includes(value.taskKind));
+        && (value.taskKind === undefined || ['coding', 'analysis', 'research', 'structured'].includes(value.taskKind))
+        && (value.recoveryNotes === undefined || (typeof value.recoveryNotes === 'string' && value.recoveryNotes.length <= 4000));
 }
 
 export function parseMissions(serialized) {
