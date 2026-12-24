@@ -1,5 +1,6 @@
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { Widget } from '@theia/core/lib/browser';
+import { CommandRegistry } from '@theia/core/lib/common';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { LanguageModelRegistry } from '@theia/ai-core/lib/common';
 import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
@@ -7,11 +8,12 @@ import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
 export class BreezyAgentsWidget extends Widget {
     static ID = 'breezy.agents';
 
-    constructor(workspaceService, languageModelRegistry, runnerClient) {
+    constructor(workspaceService, languageModelRegistry, runnerClient, commandRegistry) {
         super();
         this.workspaceService = workspaceService;
         this.languageModelRegistry = languageModelRegistry;
         this.runnerClient = runnerClient;
+        this.commandRegistry = commandRegistry;
         this.modelProfileRevision = 0;
         this.id = BreezyAgentsWidget.ID;
         this.title.label = 'Agents';
@@ -84,7 +86,12 @@ export class BreezyAgentsWidget extends Widget {
         this.modelState = document.createElement('span');
         this.modelState.className = 'breezy-agents-model-state';
         this.modelState.textContent = 'Loading';
-        modelHeader.append(modelTitle, this.modelState);
+        this.modelRefresh = document.createElement('button');
+        this.modelRefresh.type = 'button';
+        this.modelRefresh.className = 'breezy-agents-model-refresh';
+        this.modelRefresh.textContent = 'Refresh';
+        this.modelRefresh.addEventListener('click', () => { void this.refreshModelProfile(); });
+        modelHeader.append(modelTitle, this.modelState, this.modelRefresh);
         this.modelName = document.createElement('strong');
         this.modelName.className = 'breezy-agents-model-name';
         this.modelName.textContent = 'Resolving selected model…';
@@ -123,18 +130,12 @@ export class BreezyAgentsWidget extends Widget {
         this.controls.className = 'breezy-agents-controls';
         this.layout.appendChild(this.controls);
         const controlsTitle = document.createElement('h2');
-        controlsTitle.textContent = 'Mission controls';
+        controlsTitle.textContent = 'Mission workspace';
         this.controls.appendChild(controlsTitle);
-        for (const label of ['Start', 'Pause', 'Resume', 'Stop']) {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.disabled = true;
-            button.textContent = label;
-            button.title = 'Unavailable until durable mission execution is connected.';
-            this.controls.appendChild(button);
-        }
+        this.createNavigationAction('Open Missions', 'breezy.missions.toggle');
+        this.createNavigationAction('Open Activity', 'breezy.activity.toggle');
         const controlNote = document.createElement('p');
-        controlNote.textContent = 'These controls remain disabled until mission execution, cancellation, and recovery are connected. Chat and workspace tools are separate and available.';
+        controlNote.textContent = 'Start, cancel, resume, and review individual runs in Missions. This panel does not invent a separate agent process roster.';
         this.controls.appendChild(controlNote);
 
         this.status = document.createElement('p');
@@ -150,6 +151,23 @@ export class BreezyAgentsWidget extends Widget {
         this.disposed.connect(() => this.workspaceListener.dispose());
         this.updateContext();
         void this.refreshModelProfile();
+    }
+
+    createNavigationAction(label, commandId) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+                await this.commandRegistry.executeCommand(commandId);
+            } catch (error) {
+                this.status.textContent = error instanceof Error ? error.message : 'This view is unavailable.';
+            } finally {
+                button.disabled = false;
+            }
+        });
+        this.controls.appendChild(button);
     }
 
     updateContext() {
@@ -245,4 +263,5 @@ export class BreezyAgentsWidget extends Widget {
 inject(WorkspaceService)(BreezyAgentsWidget, undefined, 0);
 inject(LanguageModelRegistry)(BreezyAgentsWidget, undefined, 1);
 inject(BreezyRunnerClient)(BreezyAgentsWidget, undefined, 2);
+inject(CommandRegistry)(BreezyAgentsWidget, undefined, 3);
 injectable()(BreezyAgentsWidget);
