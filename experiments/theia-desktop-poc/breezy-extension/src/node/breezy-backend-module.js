@@ -1,4 +1,4 @@
-import { ConnectionHandler,RpcConnectionHandler } from "@theia/core";
+import { ConnectionHandler, RpcConnectionHandler } from "@theia/core/lib/common/messaging";
 import { ContainerModule } from "@theia/core/shared/inversify";
 import { BreezyRunnerService,breezyRunnerPath } from "../common/breezy-runner-protocol.js";
 import { createBreezyDesktopRuntime } from "./breezy-desktop-runtime.js";

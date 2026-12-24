@@ -1,1 +1,91 @@
-{"private":true,"name":"@breezy-harness/theia-desktop-poc","version":"0.0.0","description":"Isolated Eclipse Theia Electron feasibility experiment for Breezy Harness","license":"UNLICENSED","theia":{"target":"electron","frontend":{"config":{"applicationName":"Breezy Harness POC","electron":{"appUserModelId":"dev.breezy.harness.poc"}}}},"dependencies":{"@theia/core":"1.78.0","@theia/editor":"1.78.0","@theia/filesystem":"1.78.0","@theia/markers":"1.78.0","@theia/messages":"1.78.0","@theia/monaco":"1.78.0","@theia/navigator":"1.78.0","@theia/preferences":"1.78.0","@theia/process":"1.78.0","@theia/terminal":"1.78.0","@theia/workspace":"1.78.0","@theia/electron":"1.78.0","react":"^19.0.0","react-dom":"^19.0.0","@breezy-harness/theia-extension":"file:../breezy-extension","@theia/ai-chat":"1.78.0","@theia/ai-chat-ui":"1.78.0","@theia/ai-core":"1.78.0","@theia/ai-core-ui":"1.78.0","@theia/ai-ide":"1.78.0","@theia/ai-ollama":"1.78.0","@theia/ai-openai":"1.78.0"},"devDependencies":{"@electron/rebuild":"4.0.3","@theia/cli":"1.78.0","electron":"45.4.1","electron-builder":"26.15.3","esbuild":"^0.24.2"},"scripts":{"bundle":"node scripts/build-breezy-core.mjs && yarn rebuild && theia build --mode development","rebuild":"electron-rebuild --force","start":"theia start","start:debug":"yarn start --log-level=debug --remote-debugging-port=9222","package":"yarn bundle && electron-builder --publish never","package:dir":"yarn bundle && electron-builder --dir --publish never"},"main":"lib/backend/electron-main.js","build":{"appId":"dev.breezy.harness.poc","productName":"Breezy Harness POC","directories":{"output":"dist"},"files":["lib/**/*","node_modules/**/*","package.json"],"asar":true,"linux":{"target":["AppImage"],"category":"Development","executableName":"breezy-harness-poc"},"win":{"target":["nsis"],"executableName":"breezy-harness-poc"},"nsis":{"oneClick":false,"allowToChangeInstallationDirectory":true,"createDesktopShortcut":true,"createStartMenuShortcut":true},"executableName":"breezy-harness-poc"}}
+{
+  "private": true,
+  "name": "@breezy-harness/theia-desktop-poc",
+  "version": "0.0.0",
+  "description": "Isolated Eclipse Theia Electron feasibility experiment for Breezy Harness",
+  "license": "UNLICENSED",
+  "theia": {
+    "target": "electron",
+    "frontend": {
+      "config": {
+        "applicationName": "Breezy Harness POC",
+        "electron": {
+          "appUserModelId": "dev.breezy.harness.poc"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@theia/core": "1.78.0",
+    "@theia/editor": "1.78.0",
+    "@theia/filesystem": "1.78.0",
+    "@theia/markers": "1.78.0",
+    "@theia/messages": "1.78.0",
+    "@theia/monaco": "1.78.0",
+    "@theia/navigator": "1.78.0",
+    "@theia/preferences": "1.78.0",
+    "@theia/process": "1.78.0",
+    "@theia/terminal": "1.78.0",
+    "@theia/workspace": "1.78.0",
+    "@theia/electron": "1.78.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "@breezy-harness/theia-extension": "file:../breezy-extension",
+    "@theia/ai-chat": "1.78.0",
+    "@theia/ai-chat-ui": "1.78.0",
+    "@theia/ai-core": "1.78.0",
+    "@theia/ai-core-ui": "1.78.0",
+    "@theia/ai-ide": "1.78.0",
+    "@theia/ai-ollama": "1.78.0",
+    "@theia/ai-openai": "1.78.0"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "4.0.3",
+    "@theia/cli": "1.78.0",
+    "electron": "45.4.1",
+    "electron-builder": "26.15.3",
+    "esbuild": "^0.24.2"
+  },
+  "scripts": {
+    "bundle": "node scripts/build-breezy-core.mjs && yarn rebuild && theia build --mode development",
+    "rebuild": "electron-rebuild --force",
+    "start": "theia start",
+    "start:debug": "yarn start --log-level=debug --remote-debugging-port=9222",
+    "package": "yarn bundle && electron-builder --publish never",
+    "package:dir": "yarn bundle && electron-builder --dir --publish never"
+  },
+  "main": "lib/backend/electron-main.js",
+  "build": {
+    "appId": "dev.breezy.harness.poc",
+    "productName": "Breezy Harness POC",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "lib/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development",
+      "executableName": "breezy-harness-poc"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "executableName": "breezy-harness-poc"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "executableName": "breezy-harness-poc"
+  }
+}

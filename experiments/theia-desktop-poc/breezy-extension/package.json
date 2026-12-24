@@ -1,1 +1,21 @@
-{"private":true,"name":"@breezy-harness/theia-extension","version":"0.0.1","type":"module","description":"Breezy Harness Theia workspace and permission-controlled execution bridge","license":"UNLICENSED","dependencies":{"@theia/core":"1.78.0","@theia/filesystem":"1.78.0","@theia/workspace":"1.78.0","@theia/ai-chat":"1.78.0","@theia/ai-core":"1.78.0"},"theiaExtensions":[{"frontend":"src/browser/breezy-frontend-module","backend":"src/node/breezy-backend-module"}]}
+{
+  "private": true,
+  "name": "@breezy-harness/theia-extension",
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Breezy Harness Theia workspace and permission-controlled execution bridge",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@theia/core": "1.78.0",
+    "@theia/filesystem": "1.78.0",
+    "@theia/workspace": "1.78.0",
+    "@theia/ai-chat": "1.78.0",
+    "@theia/ai-core": "1.78.0"
+  },
+  "theiaExtensions": [
+    {
+      "frontend": "src/browser/breezy-frontend-module",
+      "backend": "src/node/breezy-backend-module"
+    }
+  ]
+}
