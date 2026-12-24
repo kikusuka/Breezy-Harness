@@ -213,6 +213,9 @@ export class MissionAgentLoop {
           assertActive(active.controller.signal);
           const id = text(call.id, 128, "Tool call ID");
           const name = text(call.name, 128, "Tool name");
+          // Record intent before dispatch. If the process dies before mission.tool-result,
+          // recovery must treat this operation as uncertain and must never replay it blindly.
+          await this.append("mission.tool-dispatch-started", { runId, callId: id, tool: name });
           const output = await this.tools.execute({ ...call, id, name }, active.controller.signal);
           if (typeof output !== "string" || output.length > this.maxMessageChars) throw new Error("Tool output must be a string within the configured message limit.");
           assertActive(active.controller.signal);
