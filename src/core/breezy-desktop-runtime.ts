@@ -120,9 +120,6 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
               ...(typeof args.command === "string" ? { command: args.command } : {}),
               ...(Array.isArray(args.args) && args.args.every(value => typeof value === "string") ? { args: args.args as string[] } : {}),
             };
-            if (method === "write" || method === "run") {
-              throw new Error("This mission action requires an interactive approval flow that is not enabled yet. No operation was dispatched.");
-            }
             const response = await gateway.execute(request);
             if (!response.ok) throw new Error(response.error?.message ?? "Runner operation failed.");
             return JSON.stringify(response.result);
