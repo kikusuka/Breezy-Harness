@@ -138,7 +138,14 @@ export class BreezyMissionsWidget extends Widget {
         const revision = ++this.loadRevision;
         const uri = this.getStoreUri();
         const workspaceUri = this.getWorkspaceUri();
+        const previousWorkspaceUri = this.currentWorkspaceUri;
         this.currentWorkspaceUri = workspaceUri;
+        if (previousWorkspaceUri !== workspaceUri) {
+            this.approvals = [];
+            this.unresolvedDispatches = [];
+            this.renderApprovals();
+            this.renderRecoveryActions();
+        }
         if (!uri || !workspaceUri) {
             this.items = [];
             this.runSnapshots.clear();
