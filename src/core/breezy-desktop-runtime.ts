@@ -43,19 +43,27 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       { id: "workspace-write-approval", capability: "workspace.write", resource: "*", effect: "require-approval", scope: "project", projectId },
       { id: "process-execute-approval", capability: "process.execute", resource: "*", effect: "require-approval", scope: "project", projectId },
     ],
-    requestApproval: async request => new Promise<boolean>(resolve => {
+    requestApproval: async request => {
       const expiresAt = new Date(Date.now() + 120_000).toISOString();
-      const timer = setTimeout(() => {
-        const pending = pendingApprovals.get(request.id);
-        if (!pending) return;
-        pendingApprovals.delete(request.id);
-        void journal.append("permission.approval-resolved", { requestId: request.id, approved: false, reason: "Approval timed out; denied by default." })
-          .catch(() => undefined).finally(() => resolve(false));
-      }, 120_000);
-      pendingApprovals.set(request.id, { request: { id: request.id, capability: request.capability, resource: request.resource, projectId: request.projectId }, resolve, expiresAt, timer });
-      void journal.append("permission.approval-pending", { requestId: request.id, capability: request.capability, resource: request.resource, projectId: request.projectId, expiresAt })
-        .catch(() => { clearTimeout(timer); pendingApprovals.delete(request.id); resolve(false); });
-    }),
+      // Do not expose an approval to the UI until its pending state is durable.
+      await journal.append("permission.approval-pending", {
+        requestId: request.id, capability: request.capability, resource: request.resource, projectId: request.projectId, expiresAt,
+      });
+      return new Promise<boolean>(resolve => {
+        const timer = setTimeout(() => {
+          const pending = pendingApprovals.get(request.id);
+          if (!pending) return;
+          pendingApprovals.delete(request.id);
+          void journal.append("permission.approval-resolved", {
+            requestId: request.id, approved: false, reason: "Approval timed out; denied by default.",
+          }).catch(() => undefined).finally(() => resolve(false));
+        }, 120_000);
+        pendingApprovals.set(request.id, {
+          request: { id: request.id, capability: request.capability, resource: request.resource, projectId: request.projectId },
+          resolve, expiresAt, timer,
+        });
+      });
+    },
   });
 
   return Object.freeze({
