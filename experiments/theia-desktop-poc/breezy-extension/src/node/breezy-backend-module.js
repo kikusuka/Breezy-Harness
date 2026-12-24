@@ -1,5 +1,6 @@
 import { ConnectionHandler, RpcConnectionHandler } from "@theia/core/lib/common/messaging";
-import { ContainerModule, inject, injectable } from "@theia/core/shared/inversify";
+import { inject, injectable } from "@theia/core/shared/inversify";
+import { ConnectionContainerModule } from "@theia/core/lib/node/messaging/connection-container-module";
 import URI from "@theia/core/lib/common/uri";
 import { WorkspaceServer } from "@theia/workspace/lib/common";
 import { LanguageModelRegistry } from "@theia/ai-core/lib/common";
@@ -129,7 +130,7 @@ inject(WorkspaceServer)(BreezyRunnerServiceImpl, undefined, 0);
 inject(LanguageModelRegistry)(BreezyRunnerServiceImpl, undefined, 1);
 injectable()(BreezyRunnerServiceImpl);
 
-export default new ContainerModule(bind => {
+export default ConnectionContainerModule.create(({ bind }) => {
     bind(BreezyRunnerService).to(BreezyRunnerServiceImpl).inSingletonScope();
     bind(ConnectionHandler)
         .toDynamicValue(ctx => new RpcConnectionHandler(breezyRunnerPath, () => ctx.container.get(BreezyRunnerService)))
