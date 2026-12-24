@@ -54,6 +54,16 @@ class BreezyRunnerServiceImpl {
         const runtime = await this.getRuntime(root);
         return runtime.createMission(id, options);
     }
+    async listPendingApprovals(expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.listPendingApprovals();
+    }
+    async resolveApproval(id, approved, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.resolveApproval(id, approved === true);
+    }
     async startMission(input, expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
