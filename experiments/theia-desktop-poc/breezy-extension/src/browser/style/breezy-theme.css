@@ -89,18 +89,18 @@
 .breezy-missions-widget,
 .breezy-activity-widget,
 .breezy-workspace-widget {
-    --breezy-canvas: #111b2a;
-    --breezy-surface: #19283a;
-    --breezy-ink: #f0f4fa;
-    --breezy-muted: #a4b4c8;
-    --breezy-line: #30445c;
-    --breezy-line-strong: #49627e;
-    --breezy-blue: #83baff;
-    --breezy-blue-hover: #a1ccff;
-    --breezy-focus: #83d9e8;
-    --breezy-control: #142235;
-    --breezy-info-surface: #1b3045;
-    --breezy-button-ink: #142338;
+    --breezy-canvas: #171d25;
+    --breezy-surface: #242e38;
+    --breezy-ink: #f5f3ee;
+    --breezy-muted: #b6c1ca;
+    --breezy-line: #3b4a56;
+    --breezy-line-strong: #536574;
+    --breezy-blue: #8cc9ff;
+    --breezy-blue-hover: #b1dcff;
+    --breezy-focus: #88e1e6;
+    --breezy-control: #1c2731;
+    --breezy-info-surface: #293944;
+    --breezy-button-ink: #17232d;
     color: var(--breezy-ink);
     background: var(--breezy-canvas);
 }
@@ -186,7 +186,7 @@
 .breezy-mission-actions button,
 .breezy-mission-approval button {
     border-color: var(--breezy-line);
-    background: #1d3045;
+    background: #2a3742;
     color: var(--breezy-ink);
 }
 
@@ -195,8 +195,8 @@
 .breezy-activity-heading button:hover,
 .breezy-mission-actions button:hover:not(:disabled),
 .breezy-mission-approval button:hover {
-    border-color: #83d9e8;
-    background: #24415a;
+    border-color: #88e1e6;
+    background: #344954;
     box-shadow: 0 5px 16px rgb(5 16 31 / 20%);
     transform: translateY(-1px);
 }
@@ -204,18 +204,18 @@
 .breezy-home-eyebrow,
 .breezy-agents-eyebrow,
 .breezy-workspace-section-label {
-    color: #83d9e8;
+    color: #88e1e6;
 }
 
 .breezy-home-metric-value {
-    color: #a9cfff;
+    color: #a9d6ff;
 }
 
 .breezy-home-project strong,
 .breezy-mission-details strong,
 .breezy-activity-item-top strong,
 .breezy-agents-empty strong {
-    color: #f2f5f8;
+    color: #f5f3ee;
 }
 
 .breezy-agents-runtime,
@@ -225,7 +225,7 @@
 .breezy-mission-approvals {
     border-color: var(--breezy-line);
     border-radius: 12px;
-    background: #142338;
+    background: #1c2731;
 }
 
 .breezy-agents-prompt,
@@ -240,18 +240,18 @@
 .breezy-workspace-open,
 .breezy-missions-form button,
 .breezy-agents-composer-footer button {
-    border: 1px solid #83baff;
+    border: 1px solid #8cc9ff;
     border-radius: 12px;
-    background: #83baff;
-    color: #142338;
+    background: #8cc9ff;
+    color: #17232d;
     font-weight: 700;
 }
 
 .breezy-workspace-open:hover,
 .breezy-missions-form button:hover,
 .breezy-agents-composer-footer button:hover {
-    border-color: #a1ccff;
-    background: #a1ccff;
+    border-color: #b1dcff;
+    background: #b1dcff;
     transform: translateY(-1px);
 }
 
