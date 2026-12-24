@@ -11,9 +11,9 @@ const STORE_NAME = 'missions.json';
 const TERMINAL_STATES = new Set(['completed', 'failed', 'cancelled']);
 
 function classifyMissionTask(text) {
-    if (/\\b(json|yaml|csv|schema|structured output)\\b/i.test(text)) return 'structured';
-    if (/\\b(research|compare|sources|investigate|survey|latest)\\b/i.test(text)) return 'research';
-    if (/\\b(code|implement|fix|refactor|debug|test|build|typescript|python|function|class)\\b/i.test(text)) return 'coding';
+    if (/\b(json|yaml|csv|schema|structured output)\b/i.test(text)) return 'structured';
+    if (/\b(research|compare|sources|investigate|survey|latest)\b/i.test(text)) return 'research';
+    if (/\b(code|implement|fix|refactor|debug|test|build|typescript|python|function|class)\b/i.test(text)) return 'coding';
     return 'analysis';
 }
 
@@ -205,13 +205,18 @@ export class BreezyMissionsWidget extends Widget {
                 throw new Error('This mission cannot be resumed from its current state: ' + snapshot.status + '.');
             }
 
-            const selectedModel = await this.languageModelRegistry.selectLanguageModel({
-                agent: 'Breezy',
-                purpose: 'chat',
-                identifier: 'default/universal'
-            });
+            let session = item.sessionId ? await this.chatService.getOrRestoreSession(item.sessionId) : undefined;
+            if (!session) session = this.chatService.createSession(ChatAgentLocation.Panel, { focus: true });
+            const modelOverride = session.model.settings?.commonSettings?.modelId;
+            const selectedModel = modelOverride
+                ? await this.languageModelRegistry.getLanguageModel(modelOverride)
+                : await this.languageModelRegistry.selectLanguageModel({
+                    agent: 'Breezy',
+                    purpose: 'chat',
+                    identifier: 'default/universal'
+                });
             if (!selectedModel || selectedModel.status.status !== 'ready') {
-                throw new Error('No ready model is configured for the Breezy chat agent.');
+                throw new Error('No ready model is configured for the Breezy chat session.');
             }
             const taskKind = classifyMissionTask(item.title);
             await this.saveMissionPatch(item.id, {
@@ -219,9 +224,6 @@ export class BreezyMissionsWidget extends Widget {
                 modelId: selectedModel.id,
                 taskKind
             });
-
-            let session = item.sessionId ? await this.chatService.getOrRestoreSession(item.sessionId) : undefined;
-            if (!session) session = this.chatService.createSession(ChatAgentLocation.Panel, { focus: true });
             this.chatService.setActiveSession(session.id, { focus: true });
             const invocation = await this.chatService.sendRequest(session.id, {
                 text: '@Breezy ' + (item.sessionId
