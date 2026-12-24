@@ -8,6 +8,7 @@ export interface TheiaLanguageModel {
     readonly sessionId: string;
     readonly requestId: string;
     readonly agentId: string;
+    readonly response_format: { readonly type: "json_object" };
     readonly messages: readonly { readonly actor: "system" | "user" | "ai"; readonly type: "text"; readonly text: string }[];
   }, cancellationToken?: unknown): Promise<unknown>;
 }
@@ -125,6 +126,7 @@ export function createTheiaMissionModelAdapter(options: TheiaMissionModelAdapter
           sessionId: options.sessionId,
           requestId: createRequestId(),
           agentId: "Breezy",
+          response_format: { type: "json_object" },
           messages,
         }, source.token);
         if (input.signal.aborted) throw new Error("Mission model request was cancelled.");
