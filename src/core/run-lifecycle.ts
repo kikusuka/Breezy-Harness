@@ -78,9 +78,10 @@ export function createRun(id: string, at = new Date().toISOString(), configRevis
 /**
  * Applies one legal lifecycle transition without mutating the input snapshot.
  *
- * This is a deterministic domain rule, not persistence or proof that the
- * attached evidence is trustworthy. The Runner and verification layer must
- * produce and validate evidence before a run is marked complete.
+ * Completion requires machine-verifiable evidence (test, build, runtime) or
+ * an explicit review record. A manual note alone is not proof of correctness.
+ * This is a domain-level gate: evidence provenance must still be established
+ * by the Runner and verification adapters before it is recorded.
  */
 export function transitionRun(
   run: RunSnapshot,
@@ -104,6 +105,9 @@ export function transitionRun(
       throw new Error("Evidence requires a non-empty ID and summary.");
     }
     assertTimestamp(item.recordedAt, "evidence");
+    if (Date.parse(item.recordedAt) > Date.parse(at)) {
+      throw new Error("Evidence cannot be recorded after the transition that includes it.");
+    }
   }
 
   const evidence = [...run.evidence, ...addedEvidence];
@@ -112,8 +116,8 @@ export function transitionRun(
     throw new Error("Evidence IDs must be unique within a run.");
   }
 
-  if (nextStatus === "completed" && evidence.length === 0) {
-    throw new Error("A run cannot be completed without recorded evidence.");
+  if (nextStatus === "completed" && !evidence.some((item) => item.kind !== "manual")) {
+    throw new Error("A run cannot be completed without test, build, runtime, or review evidence.");
   }
 
   return {

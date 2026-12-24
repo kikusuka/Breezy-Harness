@@ -52,7 +52,7 @@ describe("run lifecycle", () => {
     })).toThrow("Invalid run transition: created -> running.");
   });
 
-  it("requires recorded evidence before completion", () => {
+  it("requires verification evidence before completion", () => {
     const verifying = transitionRun(
       transitionRun(
         transitionRun(createRun("run-1", start), "planned", {
@@ -67,7 +67,18 @@ describe("run lifecycle", () => {
 
     expect(() => transitionRun(verifying, "completed", {
       at: "2026-12-14T10:04:00.000Z",
-    })).toThrow("A run cannot be completed without recorded evidence.");
+    })).toThrow("without test, build, runtime, or review evidence.");
+
+    const manualOnly: RunEvidence = {
+      id: "manual-note-1",
+      kind: "manual",
+      summary: "Looks good to me.",
+      recordedAt: "2026-12-14T10:04:00.000Z",
+    };
+    expect(() => transitionRun(verifying, "completed", {
+      at: "2026-12-14T10:05:00.000Z",
+      evidence: [manualOnly],
+    })).toThrow("without test, build, runtime, or review evidence.");
 
     const completed = transitionRun(verifying, "completed", {
       at: "2026-12-14T10:05:00.000Z",
@@ -75,6 +86,24 @@ describe("run lifecycle", () => {
     });
     expect(completed.status).toBe("completed");
     expect(completed.evidence).toEqual([testEvidence]);
+  });
+
+  it("rejects evidence recorded after the transition", () => {
+    const verifying = transitionRun(
+      transitionRun(
+        transitionRun(createRun("run-1", start), "planned", {
+          at: "2026-12-14T10:01:00.000Z",
+        }),
+        "running",
+        { at: "2026-12-14T10:02:00.000Z" },
+      ),
+      "verifying",
+      { at: "2026-12-14T10:03:00.000Z" },
+    );
+    expect(() => transitionRun(verifying, "completed", {
+      at: "2026-12-14T10:05:00.000Z",
+      evidence: [{ ...testEvidence, recordedAt: "2026-12-14T10:06:00.000Z" }],
+    })).toThrow("Evidence cannot be recorded after the transition");
   });
 
   it("keeps terminal states terminal", () => {
