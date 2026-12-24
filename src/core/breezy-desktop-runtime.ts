@@ -36,6 +36,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
   if (process.versions["electron"]) env.ELECTRON_RUN_AS_NODE = "1";
   const host = new RunnerProcessHost({ workspaceRoot: root, runnerEntry, timeoutMs: 15000, env: Object.freeze(env) });
   const requestApprovalById = new Map<string, boolean>();
+  const pendingApprovals = new Map<string, { request: { id: string; capability: string; resource: string }; resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout> }>();
   const missionLoops = new Map<string, MissionAgentLoop>();
   const gateway = createPermissionEnforcedRunnerGateway({
     transport: createRunnerProcessTransport(host),
@@ -46,7 +47,19 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       { id: "workspace-write-approval", capability: "workspace.write", resource: "*", effect: "require-approval", scope: "project", projectId },
       { id: "process-execute-approval", capability: "process.execute", resource: "*", effect: "require-approval", scope: "project", projectId },
     ],
-    requestApproval: async request => requestApprovalById.get(request.id) === true,
+    requestApproval: async request => {
+      if (requestApprovalById.has(request.id)) return requestApprovalById.get(request.id) === true;
+      return new Promise<boolean>(resolve => {
+        const timer = setTimeout(() => {
+          pendingApprovals.delete(request.id);
+          resolve(false);
+        }, 120_000);
+        pendingApprovals.set(request.id, {
+          request: { id: request.id, capability: request.capability, resource: request.resource },
+          resolve, timer,
+        });
+      });
+    },
   });
 
   return Object.freeze({
@@ -64,6 +77,17 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       } finally {
         requestApprovalById.delete(id);
       }
+    },
+    listPendingApprovals() {
+      return [...pendingApprovals.values()].map(item => item.request);
+    },
+    resolveApproval(id: string, approved: boolean) {
+      const pending = pendingApprovals.get(id);
+      if (!pending) throw new Error("This approval request is no longer pending.");
+      pendingApprovals.delete(id);
+      clearTimeout(pending.timer);
+      pending.resolve(approved === true);
+      return { id, approved: approved === true };
     },
     async startMission(input: {
       runId: string; missionId: string; title: string; objective: string; modelId: string; sessionId: string;
