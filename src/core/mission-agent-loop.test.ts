@@ -42,9 +42,16 @@ describe("MissionAgentLoop", () => {
   });
   it("enforces tool-call limits before dispatch", async () => {
     const execute = vi.fn(async () => "ok");
-    const loop = setup({ next: async () => ({ kind: "tool_calls", calls: [
-      { id: "1", name: "read_file", arguments: {} }, { id: "2", name: "read_file", arguments: {} },
-    ] }) }, undefined, { execute });
+    const loop = new MissionAgentLoop({
+      journal: createJournal(),
+      model: { next: async () => ({ kind: "tool_calls", calls: [
+        { id: "1", name: "read_file", arguments: {} }, { id: "2", name: "read_file", arguments: {} },
+      ] }) },
+      tools: { execute },
+      verifier: { verify: async () => [] },
+      createId: () => "run-1",
+      maxToolCalls: 1,
+    });
     const handle = await loop.start({ id: "mission-3", title: "Limit", objective: "Do work." });
     expect((await handle.completion).status).toBe("failed");
     expect(execute).not.toHaveBeenCalled();
