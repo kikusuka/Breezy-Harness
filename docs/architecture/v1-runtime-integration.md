@@ -50,3 +50,18 @@ The activity view receives sanitized event summaries from Core. It does not read
 - Theia 1.78 does not provide a universal explicit tool-capability flag for every provider/model. Unknown support is therefore treated conservatively.
 - Calibration currently uses explicit human review evidence. Automated test/build/runtime verification adapters can add stronger evidence later.
 - Runner remains a restricted child-process prototype, not an OS-level sandbox.
+
+## Integration status (V1 work branch)
+
+The Core mission loop and the Theia Missions widget are **not yet connected**. The current widget still dispatches work through Theia `ChatService.sendRequest()` and updates lifecycle state through RPC. The bounded `MissionAgentLoop` remains a separate Core execution path; it must not be described as the desktop execution engine until the widget calls it.
+
+The Core loop now supports an injected, application-owned `DurableRunCoordinator`, journals tool-dispatch intent before invoking a tool, and records uncertain outcomes when a dispatch fails. It transitions a successful model run to `verifying`; it does not complete the run automatically. Completion requires a separate explicit review record through `completeReview()`.
+
+The desktop runtime exposes a dedicated `completeMissionReview()` RPC, and the widget uses it for the user review action. This is a review-gate improvement, not proof that the mission loop is wired into the desktop.
+
+Remaining integration work includes:
+- Bind Theia's backend `LanguageModelRegistry` and invoke the exact session-selected model through `LanguageModel.request()`, without fallback.
+- Replace the widget's direct `ChatService.sendRequest()` mission execution with Core-owned `MissionAgentLoop` RPCs.
+- Implement structured transcript persistence and safe restart reconciliation, including unresolved tool dispatches that must never be replayed automatically.
+- Replace renderer-supplied approval booleans with a Core-owned, one-time approval request/decision handshake.
+- Add end-to-end desktop tests and run the integrated test suite before calling V1 complete.
