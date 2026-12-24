@@ -102,6 +102,24 @@ describe("MissionAgentLoop", () => {
     expect(order).toEqual(["dispatch"]);
     await loop.close();
   });
+  it("persists failed tool output in the recoverable transcript", async () => {
+    const journal = createJournal();
+    const loop = new MissionAgentLoop({
+      journal,
+      model: { next: async () => ({ kind: "tool_calls", calls: [
+        { id: "call-failed", name: "write_file", arguments: { path: "note.txt", content: "hello" } },
+      ] }) },
+      tools: { execute: async () => { throw new Error("approval denied"); } },
+      verifier: { verify: async () => [] },
+      createId: () => "run-failed-tool",
+    });
+    const handle = await loop.start({ id: "mission-failed-tool", title: "Write note", objective: "Write note.txt." });
+    expect((await handle.completion).status).toBe("failed");
+    const transcript = journal.snapshot().filter(event => event.type === "mission.message")
+      .map(event => (event.payload as { message: { role: string; content: string } }).message);
+    expect(transcript.at(-1)).toMatchObject({ role: "tool", content: "Tool failed: approval denied" });
+    await loop.close();
+  });
   it("reports a tool dispatch without a durable result as uncertain after restart", async () => {
     const journal = createJournal();
     await journal.append("mission.tool-dispatch-started", {
