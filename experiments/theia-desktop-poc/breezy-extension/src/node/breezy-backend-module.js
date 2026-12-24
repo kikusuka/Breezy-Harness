@@ -74,6 +74,11 @@ class BreezyRunnerServiceImpl {
         }
         return runtime.startMission(input, model, () => new CancellationTokenSource());
     }
+    async getMissionDetails(runId, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.getMissionDetails(runId);
+    }
     async listUnresolvedToolDispatches(expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
