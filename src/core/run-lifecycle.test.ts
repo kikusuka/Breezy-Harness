@@ -159,6 +159,7 @@ describe("run lifecycle", () => {
 
   it("exposes transition availability without changing state", () => {
     expect(canTransitionRun("running", "verifying")).toBe(true);
+    expect(canTransitionRun("waiting", "paused")).toBe(true);
     expect(canTransitionRun("created", "completed")).toBe(false);
     expect(canTransitionRun("completed", "running")).toBe(false);
   });
