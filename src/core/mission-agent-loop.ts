@@ -142,9 +142,13 @@ export class MissionAgentLoop {
 
   async pause(runId: string): Promise<void> {
     const active = this.requireActive(runId);
-    if (this.coordinator.get(runId)?.status !== "running") throw new Error("Only a running mission can be paused.");
+    const current = this.coordinator.get(runId);
+    if (!current || (current.status !== "running" && current.status !== "waiting")) {
+      throw new Error("Only a running or waiting mission can be paused.");
+    }
     active.paused = true;
-    await this.append("mission.pause-requested", { runId });
+    await this.append("mission.pause-requested", { runId, previousStatus: current.status });
+    if (current.status === "waiting") await this.coordinator.transition(runId, "paused");
   }
 
   async resume(runId: string, input?: string): Promise<void> {
