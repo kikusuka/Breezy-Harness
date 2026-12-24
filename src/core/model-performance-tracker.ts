@@ -82,7 +82,7 @@ export function createModelPerformanceTracker(journal: ModelOutcomeJournal): Mod
       queue = operation.catch(() => undefined);
       return operation;
     },
-    getOutcomes(providerId, modelId, taskKind) {
+    getOutcomes(providerId: string, modelId: string, taskKind: ModelTaskKind) {
       const history = profiles.get(key(providerId, modelId, taskKind)) ?? [];
       return Object.freeze(history.map(item => Object.freeze({
         taskKind: item.taskKind,
