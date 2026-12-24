@@ -185,9 +185,19 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
         const key = payload.runId + ":" + payload.callId;
         if (event.type === "mission.tool-dispatch-started" && typeof payload.tool === "string") {
           pending.set(key, { runId: payload.runId, callId: payload.callId, tool: payload.tool });
-        } else if (event.type === "mission.tool-result") pending.delete(key);
+        } else if (event.type === "mission.tool-result" || event.type === "mission.tool-dispatch-reconciled") pending.delete(key);
       }
       return [...pending.values()];
+    },
+    async reconcileToolDispatch(runId: string, callId: string, outcome: "applied" | "not_applied") {
+      if (!runCoordinator.get(runId) || !callId.trim()) throw new Error("A valid interrupted mission and tool call are required.");
+      const unresolved = this.listUnresolvedToolDispatches().some(item => item.runId === runId && item.callId === callId);
+      if (!unresolved) throw new Error("This tool dispatch is no longer awaiting reconciliation.");
+      await journal.append("mission.tool-dispatch-reconciled", {
+        runId, callId, outcome,
+        reconciledAt: new Date().toISOString(),
+      });
+      return { runId, callId, outcome };
     },
     async reviewMission(runId: string, summary?: string) {
       const current = runCoordinator.get(runId);
