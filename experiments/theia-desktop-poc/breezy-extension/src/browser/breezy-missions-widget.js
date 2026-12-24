@@ -104,6 +104,7 @@ export class BreezyMissionsWidget extends Widget {
         try {
             await this.runnerClient.transitionMission(item.runId, 'paused', undefined, workspaceUri);
         } catch {
+            this.pausedRunIds.delete(item.runId);
             // A process restart also recovers any durable run left in running state.
         }
     }
@@ -248,6 +249,7 @@ export class BreezyMissionsWidget extends Widget {
                 snapshot = await this.runnerClient.createMission(runId, undefined, workspaceUri);
                 await this.setRunSnapshot(snapshot, workspaceUri);
             }
+            if (snapshot.status === 'paused') this.pausedRunIds.delete(runId);
             if (snapshot.status === 'created') {
                 snapshot = await this.runnerClient.transitionMission(runId, 'planned', undefined, workspaceUri);
                 await this.setRunSnapshot(snapshot, workspaceUri);
