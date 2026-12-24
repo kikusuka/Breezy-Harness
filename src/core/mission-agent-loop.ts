@@ -218,12 +218,26 @@ export class MissionAgentLoop {
           assertActive(active.controller.signal);
           const id = text(call.id, 128, "Tool call ID");
           const name = text(call.name, 128, "Tool name");
-          const output = await this.tools.execute({ ...call, id, name }, active.controller.signal);
-          if (typeof output !== "string" || output.length > this.maxMessageChars) throw new Error("Tool output must be a string within the configured message limit.");
-          assertActive(active.controller.signal);
+          // Persist intent before dispatch. If the process dies after the side effect,
+          // recovery can identify an unresolved operation and must not replay it.
+          await this.append("mission.tool-dispatch.intent", { runId, callId: id, tool: name });
+          let output: string;
+          try {
+            output = await this.tools.execute({ ...call, id, name }, active.controller.signal);
+            if (typeof output !== "string" || output.length > this.maxMessageChars) {
+              throw new Error("Tool output must be a string within the configured message limit.");
+            }
+            assertActive(active.controller.signal);
+          } catch (error) {
+            await this.append("mission.tool-dispatch.uncertain", {
+              runId, callId: id, tool: name,
+              reason: error instanceof Error ? error.message : "Unknown tool execution failure",
+            });
+            throw error;
+          }
           active.toolCalls++;
           active.history.push({ role: "tool", toolCallId: id, content: output });
-          await this.append("mission.tool-result", { runId, callId: id, tool: name, output });
+          await this.append("mission.tool-dispatch.result", { runId, callId: id, tool: name, output });
         }
       }
       throw new Error(`Mission exceeded the ${this.maxTurns}-turn limit.`);
