@@ -102,4 +102,34 @@ describe("MissionAgentLoop", () => {
     await baseCoordinator.close();
   });
 
+  it("journals dispatch intent before execution and marks failed dispatch uncertain", async () => {
+    const records: Array<{ sequence: number; type: string; payload: unknown }> = [];
+    const journal: RunEventJournal = {
+      async append(type, payload) {
+        const record = { sequence: records.length + 1, type, payload };
+        records.push(record);
+        return record;
+      },
+      snapshot: () => [...records],
+      async close() {},
+    };
+    const loop = new MissionAgentLoop({
+      journal,
+      model: { next: async () => ({
+        kind: "tool_calls",
+        calls: [{ id: "call-uncertain", name: "write_file", arguments: { path: "output.txt" } }],
+      }) },
+      tools: { execute: async () => { throw new Error("Runner connection lost."); } },
+      verifier: { verify: async () => [] },
+      createId: () => "uncertain-run",
+    });
+    const handle = await loop.start({ id: "uncertain-mission", title: "Write output", objective: "Write output.txt." });
+    expect((await handle.completion).status).toBe("failed");
+    const intentIndex = records.findIndex(record => record.type === "mission.tool-dispatch.intent");
+    const uncertainIndex = records.findIndex(record => record.type === "mission.tool-dispatch.uncertain");
+    expect(intentIndex).toBeGreaterThan(-1);
+    expect(uncertainIndex).toBeGreaterThan(intentIndex);
+    await loop.close();
+  });
+
 });
