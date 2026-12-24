@@ -4,7 +4,8 @@ import URI from "@theia/core/lib/common/uri";
 import { WorkspaceServer } from "@theia/workspace/lib/common";
 import { BreezyRunnerService,breezyRunnerPath } from "../common/breezy-runner-protocol.js";
 import { createBreezyDesktopRuntime } from "./breezy-desktop-runtime.js";
-import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import path from "node:path";
 import { lstat } from "node:fs/promises";
 class BreezyRunnerServiceImpl {
  constructor(workspaceServer){this.workspaceServer=workspaceServer;this.runtimes=new Map();}
@@ -20,7 +21,10 @@ class BreezyRunnerServiceImpl {
  }
  async getRuntime(root){
   const path=await import("node:path"),key=path.resolve(root);
-  if(!this.runtimes.has(key)){const entry=fileURLToPath(new URL("../../src/node/runner.mjs",import.meta.url));this.runtimes.set(key,createBreezyDesktopRuntime(key,entry));}
+  if(!this.runtimes.has(key)){const require=createRequire(import.meta.url);
+   const extensionRoot=path.dirname(require.resolve("@breezy-harness/theia-extension/package.json"));
+   const entry=path.join(extensionRoot,"src","node","runner.mjs");
+   this.runtimes.set(key,createBreezyDesktopRuntime(key,entry));}
   return this.runtimes.get(key);
  }
  async dispose(){const all=await Promise.all(this.runtimes.values());await Promise.all(all.map(x=>x.dispose()));this.runtimes.clear();}
