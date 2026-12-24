@@ -95,6 +95,22 @@ export class MissionAgentLoop {
   list(): readonly RunSnapshot[] { return this.coordinator.list(); }
   get(runId: string): RunSnapshot | undefined { return this.coordinator.get(runId); }
 
+  /** Tool intents without a durable result are uncertain side effects; callers must reconcile them, never replay them. */
+  listUnresolvedToolDispatches(): readonly { runId: string; callId: string; tool: string }[] {
+    const pending = new Map<string, { runId: string; callId: string; tool: string }>();
+    for (const event of this.journal.snapshot()) {
+      const payload = event.payload as { runId?: unknown; callId?: unknown; tool?: unknown } | null;
+      if (!payload || typeof payload.runId !== "string" || typeof payload.callId !== "string") continue;
+      const key = `${payload.runId}:${payload.callId}`;
+      if (event.type === "mission.tool-dispatch-started" && typeof payload.tool === "string") {
+        pending.set(key, { runId: payload.runId, callId: payload.callId, tool: payload.tool });
+      } else if (event.type === "mission.tool-result") {
+        pending.delete(key);
+      }
+    }
+    return Object.freeze([...pending.values()]);
+  }
+
   async start(mission: MissionDefinition): Promise<MissionExecutionHandle> {
     const normalized = Object.freeze({
       id: text(mission.id, 128, "Mission ID"),
