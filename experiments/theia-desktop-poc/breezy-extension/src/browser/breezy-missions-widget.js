@@ -323,6 +323,25 @@ export class BreezyMissionsWidget extends Widget {
         this.status.textContent = 'Mission is still running. Its durable state remains available in this project.';
     }
 
+    async answerMission(itemId) {
+        const item = this.items.find(candidate => candidate.id === itemId);
+        const workspaceUri = this.getWorkspaceUri();
+        if (!item?.runId || !workspaceUri || this.busyIds.has(itemId)) return;
+        const answer = window.prompt('Breezy needs your input to continue this mission:');
+        if (answer === null || !answer.trim()) return;
+        this.busyIds.add(itemId);
+        this.render();
+        try {
+            await this.runnerClient.resumeMission(item.runId, answer, workspaceUri);
+            void this.pollMission(item.runId, workspaceUri);
+        } catch (error) {
+            this.status.textContent = error instanceof Error ? error.message : 'Could not resume the mission.';
+        } finally {
+            this.busyIds.delete(itemId);
+            this.render();
+        }
+    }
+
     async cancelMission(itemId) {
         const item = this.items.find(candidate => candidate.id === itemId);
         const workspaceUri = this.getWorkspaceUri();
@@ -412,7 +431,8 @@ export class BreezyMissionsWidget extends Widget {
             else if (state === 'paused') {
                 const uncertain = this.unresolvedDispatches.some(dispatch => dispatch.runId === item.runId);
                 action(uncertain ? 'Recovery required' : 'Start new attempt', id => this.runMission(id), uncertain);
-            } else if (['waiting', 'replanning'].includes(state)) action('Resume', id => this.runMission(id));
+            } else if (state === 'waiting') action('Answer', id => this.answerMission(id));
+            else if (state === 'replanning') action('Inspect', id => this.load(), true);
             else if (state !== 'completed') action(state === 'failed' || state === 'cancelled' ? 'Run again' : 'Start', id => this.runMission(id));
             row.append(details, actions);
             this.list.appendChild(row);
