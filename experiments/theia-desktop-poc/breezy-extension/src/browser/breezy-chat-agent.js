@@ -1,4 +1,5 @@
 import { AbstractStreamParsingChatAgent, ChatSessionContext } from '@theia/ai-chat';
+import { ChatService } from '@theia/ai-chat/lib/common';
 import { injectable, inject } from '@theia/core/shared/inversify';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
@@ -55,10 +56,23 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
     prompts = [{ id: BREEZY_AGENT_PROMPT.id, defaultVariant: BREEZY_AGENT_PROMPT, variants: [] }];
     functions = ['breezy_list_files', 'breezy_read_file', 'breezy_write_file'];
 
-    constructor(runnerClient, workspaceService) {
+    constructor(runnerClient, workspaceService, chatService) {
         super();
         this.runnerClient = runnerClient;
         this.workspaceService = workspaceService;
+        this.chatService = chatService;
+        this.activeRequests = new Map();
+        this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => {
+            const roots = this.workspaceService.tryGetRoots();
+            const activeWorkspaceUri = roots.length === 1 && roots[0].resource.scheme === 'file'
+                ? roots[0].resource.toString() : undefined;
+            for (const [requestId, request] of this.activeRequests) {
+                if (request.workspaceUri !== activeWorkspaceUri) {
+                    void this.chatService.cancelRequest(request.sessionId, requestId).catch(() => undefined);
+                    this.activeRequests.delete(requestId);
+                }
+            }
+        });
     }
 
     async getSystemMessageDescription(context) {
@@ -79,12 +93,22 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
             if (roots.length !== 1 || roots[0].resource.scheme !== 'file') {
                 throw new Error('Open one local project folder before using the project-scoped adaptive profile.');
             }
+            const workspaceUri = roots[0].resource.toString();
+            const requestId = context.request.id;
+            this.activeRequests.set(requestId, { sessionId: context.model.id, workspaceUri });
+            const response = context.request.response;
+            const responseListener = response.onDidChange(() => {
+                if (response.isComplete) {
+                    this.activeRequests.delete(requestId);
+                    responseListener.dispose();
+                }
+            });
             const adaptation = await this.runnerClient.getModelAdaptation({
                 model,
                 taskKind: classifyTask(requestText),
                 complexity: classifyComplexity(requestText),
                 requestedToolUse: true
-            }, roots[0].resource.toString());
+            }, workspaceUri);
             return { ...base, text: `${base.text}\n\n${formatAdaptation(adaptation)}` };
         } catch (error) {
             this.logger.warn('Could not load the model-adaptive profile; using conservative workflow.', error);
@@ -97,4 +121,5 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
 }
 inject(BreezyRunnerClient)(BreezyChatAgent, undefined, 0);
 inject(WorkspaceService)(BreezyChatAgent, undefined, 1);
+inject(ChatService)(BreezyChatAgent, undefined, 2);
 injectable()(BreezyChatAgent);
