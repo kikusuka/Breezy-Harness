@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { MissionAgentLoop, type MissionModel, type MissionToolExecutor, type MissionVerifier } from "./mission-agent-loop";
-import type { RunEventJournal } from "./durable-run-coordinator";
+import { createDurableRunCoordinator, type RunEventJournal } from "./durable-run-coordinator";
 
 function createJournal(): RunEventJournal {
   const records: Array<{ sequence: number; type: string; payload: unknown }> = [];
@@ -78,4 +78,28 @@ describe("MissionAgentLoop", () => {
     await expect(loop.start({ id: "m", title: " ", objective: "x" })).rejects.toThrow(/Mission title/);
     await loop.close();
   });
+  it("does not close a coordinator owned by the shared runtime", async () => {
+    const journal = createJournal();
+    const baseCoordinator = createDurableRunCoordinator(journal);
+    const close = vi.fn(async () => {});
+    const sharedCoordinator = { ...baseCoordinator, close };
+    const loop = new MissionAgentLoop({
+      journal,
+      coordinator: sharedCoordinator,
+      model: { next: async () => ({ kind: "final", summary: "Ready for review." }) },
+      tools: { execute: async () => "unused" },
+      verifier: { verify: async () => [{
+        id: "shared-evidence", kind: "test", summary: "Checks passed.",
+        recordedAt: new Date(Date.now() - 100).toISOString(),
+      }] },
+      createId: () => "shared-run",
+    });
+    const handle = await loop.start({ id: "shared-mission", title: "Shared runtime", objective: "Inspect." });
+    expect((await handle.completion).status).toBe("completed");
+    await loop.close();
+    expect(sharedCoordinator.list().some(run => run.id === "shared-run")).toBe(true);
+    expect(close).not.toHaveBeenCalled();
+    await baseCoordinator.close();
+  });
+
 });
