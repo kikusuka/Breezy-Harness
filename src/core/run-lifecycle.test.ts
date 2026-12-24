@@ -12,7 +12,7 @@ const testEvidence: RunEvidence = {
   id: "test-suite-1",
   kind: "test",
   summary: "All required checks passed.",
-  recordedAt: "2026-12-14T10:04:00.000Z",
+  recordedAt: "2026-12-14T10:02:30.000Z",
 };
 
 describe("run lifecycle", () => {
