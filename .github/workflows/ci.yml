@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: ["main", "feat/**"]
+    branches: ["main", "feat/**", "work/v1-completion"]
   pull_request:
 
 jobs:
