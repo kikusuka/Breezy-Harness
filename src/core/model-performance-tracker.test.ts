@@ -4,7 +4,7 @@ import { createModelPerformanceTracker, type ModelOutcomeJournal } from "./model
 function createJournal(initial: { sequence: number; type: string; payload: unknown; at?: string }[] = []) {
   const records = [...initial];
   const journal: ModelOutcomeJournal = {
-    append: vi.fn(async (type, payload, at) => {
+    append: vi.fn(async (type: string, payload: unknown, at?: string) => {
       records.push({ sequence: records.length + 1, type, payload, at });
       return records[records.length - 1];
     }),
