@@ -323,10 +323,12 @@ export class BreezyMissionsWidget extends Widget {
             if (details) this.runDetails.set(runId, details);
             this.runSnapshots.set(runId, snapshot);
             this.render();
-            if (['verifying', 'completed', 'failed', 'cancelled', 'paused'].includes(snapshot.status)) {
+            if (['verifying', 'waiting', 'completed', 'failed', 'cancelled', 'paused'].includes(snapshot.status)) {
                 this.status.textContent = snapshot.status === 'verifying'
                     ? 'Core produced verification evidence. Inspect the result, then explicitly mark it reviewed.'
-                    : 'Mission state: ' + snapshot.status + '.';
+                    : snapshot.status === 'waiting'
+                        ? 'Breezy needs your answer before continuing.'
+                        : 'Mission state: ' + snapshot.status + '.';
                 return;
             }
         }
