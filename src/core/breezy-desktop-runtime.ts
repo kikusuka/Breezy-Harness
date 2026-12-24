@@ -237,6 +237,12 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       await loop.resume(runId, input);
       return runCoordinator.get(runId);
     },
+    async pauseMission(runId: string) {
+      const loop = missionLoops.get(runId);
+      if (!loop) throw new Error("This mission is not active in the current desktop process.");
+      await loop.pause(runId);
+      return runCoordinator.get(runId);
+    },
     async cancelMission(runId: string) {
       const loop = missionLoops.get(runId);
       if (!loop) throw new Error("This mission is not active in the current desktop process. It was not replayed.");
