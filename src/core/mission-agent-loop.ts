@@ -148,11 +148,11 @@ export class MissionAgentLoop {
   async resume(runId: string, input?: string): Promise<void> {
     const active = this.requireActive(runId);
     if (input !== undefined) active.userInput = text(input, this.maxMessageChars, "Mission input");
-    active.paused = false;
     const wake = active.resumeWaiter;
     active.resumeWaiter = undefined;
-    wake?.();
     await this.append("mission.resumed", { runId, hasInput: input !== undefined });
+    active.paused = false;
+    wake?.();
   }
 
   /** Complete a verified mission only after an explicit user review action. */
