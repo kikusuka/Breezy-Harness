@@ -67,6 +67,9 @@
       "package.json"
     ],
     "asar": true,
+    "asarUnpack": [
+      "node_modules/@breezy-harness/theia-extension/src/node/runner.mjs"
+    ],
     "linux": {
       "target": [
         "AppImage"
