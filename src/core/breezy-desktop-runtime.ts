@@ -110,7 +110,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
             if (signal.aborted) throw new Error("Mission tool call was cancelled.");
             const args = call.arguments && typeof call.arguments === "object" && !Array.isArray(call.arguments)
               ? call.arguments as Record<string, unknown> : {};
-            const method = call.name === "breezy_list_files" ? "list"
+            const method: RunnerRequest["method"] | undefined = call.name === "breezy_list_files" ? "list"
               : call.name === "breezy_read_file" ? "read"
               : call.name === "breezy_write_file" ? "write"
               : call.name === "breezy_run_command" ? "run" : undefined;
