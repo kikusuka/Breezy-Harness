@@ -128,6 +128,7 @@ export class MissionAgentLoop {
     }
     await this.coordinator.create(runId, { configRevision: mission.configRevision ?? 0 });
     await this.append("mission.created", { runId, mission: normalized });
+    await this.append("mission.message", { runId, message: { role: "user", content: normalized.objective } });
     const active: ActiveMission = {
       mission: normalized, controller: new AbortController(),
       history: [{ role: "user", content: normalized.objective }],
@@ -206,8 +207,15 @@ export class MissionAgentLoop {
         assertActive(active.controller.signal);
         const redirect = active.redirect; active.redirect = undefined;
         const userInput = active.userInput; active.userInput = undefined;
-        if (redirect) active.history.push({ role: "user", content: `Developer redirect: ${redirect}` });
-        if (userInput) active.history.push({ role: "user", content: userInput });
+        if (redirect) {
+          const content = `Developer redirect: ${redirect}`;
+          active.history.push({ role: "user", content });
+          await this.append("mission.message", { runId, message: { role: "user", content } });
+        }
+        if (userInput) {
+          active.history.push({ role: "user", content: userInput });
+          await this.append("mission.message", { runId, message: { role: "user", content: userInput } });
+        }
         const response = await this.model.next({
           mission: active.mission, history: Object.freeze([...active.history]),
           ...(redirect ? { redirect } : {}), signal: active.controller.signal,
@@ -219,6 +227,7 @@ export class MissionAgentLoop {
         if (response.kind === "needs_input") {
           const question = text(response.question, this.maxMessageChars, "Model question");
           active.history.push({ role: "assistant", content: question });
+          await this.append("mission.message", { runId, message: { role: "assistant", content: question } });
           await this.coordinator.transition(runId, "waiting");
           await this.append("mission.waiting-for-input", { runId, question });
           active.paused = true;
@@ -230,6 +239,7 @@ export class MissionAgentLoop {
         if (response.kind === "final") {
           const summary = text(response.summary, this.maxMessageChars, "Mission summary");
           active.history.push({ role: "assistant", content: summary });
+          await this.append("mission.message", { runId, message: { role: "assistant", content: summary } });
           const evidence = await this.verifier.verify({
             mission: active.mission, summary, history: Object.freeze([...active.history]),
             signal: active.controller.signal,
@@ -244,7 +254,9 @@ export class MissionAgentLoop {
           throw new Error("The model returned an invalid mission turn.");
         }
         if (response.calls.length + active.toolCalls > this.maxToolCalls) throw new Error(`Mission exceeded the ${this.maxToolCalls}-tool-call limit.`);
-        active.history.push({ role: "assistant", content: JSON.stringify(response.calls) });
+        const toolCallSummary = JSON.stringify(response.calls);
+        active.history.push({ role: "assistant", content: toolCallSummary });
+        await this.append("mission.message", { runId, message: { role: "assistant", content: toolCallSummary } });
         for (const call of response.calls) {
           await this.checkpoint(runId, active);
           assertActive(active.controller.signal);
@@ -268,6 +280,7 @@ export class MissionAgentLoop {
           active.toolCalls++;
           active.history.push({ role: "tool", toolCallId: id, content: output });
           await this.append("mission.tool-result", { runId, callId: id, tool: name, output });
+          await this.append("mission.message", { runId, message: { role: "tool", toolCallId: id, content: output } });
         }
       }
       throw new Error(`Mission exceeded the ${this.maxTurns}-turn limit.`);
