@@ -8,6 +8,7 @@ import { createDurableRunCoordinator } from "./durable-run-coordinator";
 import type { RunStatus, TransitionOptions } from "./run-lifecycle";
 import { createModelPerformanceTracker, type ModelOutcomeRecord } from "./model-performance-tracker";
 import { denyUnresolvedApprovalsOnStartup } from "./approval-recovery";
+import { readMissionTranscript } from "./mission-transcript";
 import { deriveModelAdaptation, type AdaptationInput, type ModelAdaptation } from "./model-adaptation";
 import { createPermissionEnforcedRunnerGateway, type RunnerRequest } from "./runner-gateway";
 import { createRunnerProcessTransport } from "./runner-process-transport";
@@ -142,6 +143,9 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
     },
     listMissions() {
       return runCoordinator.list();
+    },
+    listMissionTranscript(runId: string) {
+      return readMissionTranscript(journal.snapshot(), runId);
     },
     listActivityEvents(limit = 100) {
       const boundedLimit = Number.isSafeInteger(limit) ? Math.max(1, Math.min(limit, 200)) : 100;
