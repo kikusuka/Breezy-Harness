@@ -2,17 +2,22 @@ import { inject, injectable } from '@theia/core/shared/inversify';
 import { Widget } from '@theia/core/lib/browser';
 import { CommandRegistry } from '@theia/core/lib/common';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
+import { LanguageModelRegistry } from '@theia/ai-core/lib/common';
+import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
 
 export class BreezyAgentsWidget extends Widget {
     static ID = 'breezy.agents';
 
-    constructor(workspaceService, commandRegistry) {
+    constructor(workspaceService, languageModelRegistry, runnerClient, commandRegistry) {
         super();
         this.workspaceService = workspaceService;
+        this.languageModelRegistry = languageModelRegistry;
+        this.runnerClient = runnerClient;
         this.commandRegistry = commandRegistry;
+        this.modelProfileRevision = 0;
         this.id = BreezyAgentsWidget.ID;
         this.title.label = 'Agents';
-        this.title.caption = 'Agent workspace';
+        this.title.caption = 'Agent workspace and model adaptation';
         this.title.closable = true;
         this.node.classList.add('breezy-agents-widget');
 
@@ -28,11 +33,11 @@ export class BreezyAgentsWidget extends Widget {
         const heading = document.createElement('h1');
         heading.textContent = 'Agent workspace';
         const intro = document.createElement('p');
-        intro.textContent = 'Direct work, inspect decisions, and stay in control.';
+        intro.textContent = 'Chat with Breezy, inspect its model strategy, and keep mission controls under your direction.';
         titleGroup.append(eyebrow, heading, intro);
         this.runtimeBadge = document.createElement('span');
         this.runtimeBadge.className = 'breezy-agents-runtime';
-        this.runtimeBadge.textContent = 'Runtime not connected';
+        this.runtimeBadge.textContent = 'Checking model';
         header.append(titleGroup, this.runtimeBadge);
         this.content.appendChild(header);
 
@@ -44,22 +49,23 @@ export class BreezyAgentsWidget extends Widget {
         this.roster.className = 'breezy-agents-roster';
         this.layout.appendChild(this.roster);
         const rosterTitle = document.createElement('h2');
-        rosterTitle.textContent = 'Agents';
+        rosterTitle.textContent = 'Mission agents';
         const rosterEmpty = document.createElement('div');
         rosterEmpty.className = 'breezy-agents-empty';
         const emptyMark = document.createElement('div');
         emptyMark.className = 'breezy-agents-empty-mark';
         emptyMark.textContent = '—';
         const emptyTitle = document.createElement('strong');
-        emptyTitle.textContent = 'No agents connected';
+        emptyTitle.textContent = 'No mission agents running';
         const emptyText = document.createElement('p');
-        emptyText.textContent = 'Agents will appear here when an Agent Runtime is connected. This view never invents agent presence.';
+        emptyText.textContent = 'The chat assistant is available. Individual mission runs are tracked in Missions; this panel lists separately managed worker agents.';
         rosterEmpty.append(emptyMark, emptyTitle, emptyText);
         this.roster.append(rosterTitle, rosterEmpty);
 
         this.center = document.createElement('section');
         this.center.className = 'breezy-agents-center';
         this.layout.appendChild(this.center);
+
         const conversationHeader = document.createElement('div');
         conversationHeader.className = 'breezy-agents-conversation-header';
         const conversationTitle = document.createElement('div');
@@ -68,8 +74,33 @@ export class BreezyAgentsWidget extends Widget {
         const conversationNote = document.createElement('span');
         conversationNote.textContent = 'Draft only · not sent';
         conversationTitle.append(conversationHeading, conversationNote);
-        this.center.appendChild(conversationHeader);
         conversationHeader.appendChild(conversationTitle);
+        this.center.appendChild(conversationHeader);
+
+        this.modelProfile = document.createElement('section');
+        this.modelProfile.className = 'breezy-agents-model-profile';
+        const modelHeader = document.createElement('div');
+        modelHeader.className = 'breezy-agents-model-header';
+        const modelTitle = document.createElement('h3');
+        modelTitle.textContent = 'MODEL ADAPTATION';
+        this.modelState = document.createElement('span');
+        this.modelState.className = 'breezy-agents-model-state';
+        this.modelState.textContent = 'Loading';
+        this.modelRefresh = document.createElement('button');
+        this.modelRefresh.type = 'button';
+        this.modelRefresh.className = 'breezy-agents-model-refresh';
+        this.modelRefresh.textContent = 'Refresh';
+        this.modelRefresh.addEventListener('click', () => { void this.refreshModelProfile(); });
+        modelHeader.append(modelTitle, this.modelState, this.modelRefresh);
+        this.modelName = document.createElement('strong');
+        this.modelName.className = 'breezy-agents-model-name';
+        this.modelName.textContent = 'Resolving selected model…';
+        this.modelStrategy = document.createElement('p');
+        this.modelStrategy.className = 'breezy-agents-model-strategy';
+        this.modelDetails = document.createElement('p');
+        this.modelDetails.className = 'breezy-agents-model-details';
+        this.modelProfile.append(modelHeader, this.modelName, this.modelStrategy, this.modelDetails);
+        this.center.appendChild(this.modelProfile);
 
         const workspaceContext = document.createElement('div');
         workspaceContext.className = 'breezy-agents-context';
@@ -99,18 +130,12 @@ export class BreezyAgentsWidget extends Widget {
         this.controls.className = 'breezy-agents-controls';
         this.layout.appendChild(this.controls);
         const controlsTitle = document.createElement('h2');
-        controlsTitle.textContent = 'Run controls';
+        controlsTitle.textContent = 'Mission workspace';
         this.controls.appendChild(controlsTitle);
-        for (const label of ['Start', 'Pause', 'Resume', 'Stop']) {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.disabled = true;
-            button.textContent = label;
-            button.title = 'Unavailable until the Agent Runtime is connected.';
-            this.controls.appendChild(button);
-        }
+        this.createNavigationAction('Open Missions', 'breezy.missions.toggle');
+        this.createNavigationAction('Open Activity', 'breezy.activity.toggle');
         const controlNote = document.createElement('p');
-        controlNote.textContent = 'Execution controls will become available when the runtime and permission gateway are connected.';
+        controlNote.textContent = 'Start, cancel, resume, and review individual runs in Missions. This panel does not invent a separate agent process roster.';
         this.controls.appendChild(controlNote);
 
         this.status = document.createElement('p');
@@ -119,9 +144,30 @@ export class BreezyAgentsWidget extends Widget {
         this.content.appendChild(this.status);
         this.node.appendChild(this.content);
 
-        this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => this.updateContext());
+        this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => {
+            this.updateContext();
+            void this.refreshModelProfile();
+        });
         this.disposed.connect(() => this.workspaceListener.dispose());
         this.updateContext();
+        void this.refreshModelProfile();
+    }
+
+    createNavigationAction(label, commandId) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+                await this.commandRegistry.executeCommand(commandId);
+            } catch (error) {
+                this.status.textContent = error instanceof Error ? error.message : 'This view is unavailable.';
+            } finally {
+                button.disabled = false;
+            }
+        });
+        this.controls.appendChild(button);
     }
 
     updateContext() {
@@ -129,6 +175,74 @@ export class BreezyAgentsWidget extends Widget {
         this.contextValue.textContent = roots.length
             ? 'Workspace: ' + roots.map(root => root.name || root.resource.toString()).join(', ')
             : 'No project folder open';
+    }
+
+    async refreshModelProfile() {
+        const revision = ++this.modelProfileRevision;
+        const roots = this.workspaceService.tryGetRoots();
+        if (roots.length !== 1 || roots[0].resource.scheme !== 'file') {
+            this.runtimeBadge.textContent = 'Project required';
+            this.modelState.textContent = 'Not available';
+            this.modelName.textContent = 'Open one local project folder';
+            this.modelStrategy.textContent = 'Breezy needs a single project to load its local model-performance profile.';
+            this.modelDetails.textContent = 'No model performance or task history is inferred across projects.';
+            return;
+        }
+
+        this.runtimeBadge.textContent = 'Resolving model';
+        this.modelState.textContent = 'Checking';
+        try {
+            const model = await this.languageModelRegistry.selectLanguageModel({
+                agent: 'Breezy',
+                purpose: 'chat',
+                identifier: 'default/universal'
+            });
+            if (revision !== this.modelProfileRevision) return;
+            if (!model || model.status.status !== 'ready') {
+                this.runtimeBadge.textContent = 'Model unavailable';
+                this.modelState.textContent = 'Not ready';
+                this.modelName.textContent = 'No ready chat model configured';
+                this.modelStrategy.textContent = 'Configure a model for the Breezy agent in Theia AI settings.';
+                this.modelDetails.textContent = 'Breezy does not guess a model or invent capability scores.';
+                return;
+            }
+
+            const modelDescriptor = {
+                providerId: model.vendor || 'unknown',
+                modelId: model.id,
+                ...(Number.isSafeInteger(model.maxInputTokens) && model.maxInputTokens > 0
+                    ? { contextWindowTokens: model.maxInputTokens } : {}),
+                ...(Number.isSafeInteger(model.maxOutputTokens) && model.maxOutputTokens > 0
+                    ? { maxOutputTokens: model.maxOutputTokens } : {})
+            };
+            const adaptation = await this.runnerClient.getModelAdaptation({
+                model: modelDescriptor,
+                taskKind: 'analysis',
+                complexity: 'medium',
+                requestedToolUse: true
+            }, roots[0].resource.toString());
+            if (revision !== this.modelProfileRevision) return;
+
+            this.runtimeBadge.textContent = 'Chat model ready';
+            this.modelState.textContent = adaptation.reliability.confidence === 'insufficient'
+                ? 'Calibrating' : adaptation.reliability.confidence;
+            this.modelName.textContent = model.name ? model.name + ' · ' + model.id : model.id;
+            this.modelStrategy.textContent = adaptation.decomposition + ' decomposition · ' +
+                adaptation.toolStrategy + ' tools · ' + adaptation.verification + ' verification';
+            this.modelDetails.textContent = adaptation.reliability.sampleCount +
+                ' verified or human-reviewed task samples for this model and task type. ' +
+                (adaptation.contextBudgetTokens
+                    ? 'Context target: ' + adaptation.contextBudgetTokens.toLocaleString() + ' tokens. '
+                    : 'Provider context limit not reported. ') +
+                'Core permissions are unchanged.';
+        } catch (error) {
+            if (revision !== this.modelProfileRevision) return;
+            this.runtimeBadge.textContent = 'Profile unavailable';
+            this.modelState.textContent = 'Conservative mode';
+            this.modelName.textContent = 'Selected model profile could not be loaded';
+            this.modelStrategy.textContent = 'The chat agent falls back to one tool call at a time with independent verification.';
+            this.modelDetails.textContent = error instanceof Error ? error.message : 'Open a project and configure a ready model.';
+        }
     }
 
     async copyDraft() {
@@ -147,4 +261,7 @@ export class BreezyAgentsWidget extends Widget {
 }
 
 inject(WorkspaceService)(BreezyAgentsWidget, undefined, 0);
+inject(LanguageModelRegistry)(BreezyAgentsWidget, undefined, 1);
+inject(BreezyRunnerClient)(BreezyAgentsWidget, undefined, 2);
+inject(CommandRegistry)(BreezyAgentsWidget, undefined, 3);
 injectable()(BreezyAgentsWidget);

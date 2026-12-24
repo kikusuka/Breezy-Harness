@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { RunnerProcessHost } from "../../experiments/runner-prototype/runner-process-host.mjs";
 import { createEventJournal } from "../../packages/journal/src/event-journal.js";
+import { createDurableRunCoordinator } from "./durable-run-coordinator";
+import type { RunStatus, TransitionOptions } from "./run-lifecycle";
 import { createModelPerformanceTracker, type ModelOutcomeRecord } from "./model-performance-tracker";
 import { deriveModelAdaptation, type AdaptationInput, type ModelAdaptation } from "./model-adaptation";
 import { createPermissionEnforcedRunnerGateway, type RunnerRequest } from "./runner-gateway";
@@ -19,6 +21,11 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
   const auditRoot = path.join(os.homedir(), ".breezy-harness", "projects", projectId);
   const journal = await createEventJournal(auditRoot);
   const modelPerformance = createModelPerformanceTracker(journal);
+  const runCoordinator = createDurableRunCoordinator(journal);
+  // A process restart must not leave an old run falsely marked as actively running.
+  for (const run of runCoordinator.list()) {
+    if (run.status === "running") await runCoordinator.transition(run.id, "paused");
+  }
   const env: Record<string, string> = {};
   for (const key of ["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR"]) {
     const value = process.env[key];
@@ -61,18 +68,60 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
         outcomes: modelPerformance.getOutcomes(input.model.providerId, input.model.modelId, input.taskKind),
       });
     },
-    /** Call only after Core's independent verifier has classified the task outcome. */
-    recordVerifiedModelOutcome(outcome: ModelOutcomeRecord) {
+    /** Record calibration only after a completed run contains an explicit, durable review record. */
+    recordMissionReviewOutcome(runId: string, outcome: ModelOutcomeRecord) {
+      const run = runCoordinator.get(runId);
+      const review = run?.evidence.find(item => item.kind === "review");
+      if (!run || run.status !== "completed" || !review || review.recordedAt !== outcome.recordedAt
+        || outcome.succeeded !== true || outcome.verified !== true) {
+        throw new Error("Model calibration requires a completed mission with a matching explicit review record.");
+      }
       return modelPerformance.record(outcome);
     },
     listModelPerformance() {
       return modelPerformance.listModels();
     },
+    createMission(id: string, options?: { at?: string; configRevision?: number }) {
+      return runCoordinator.create(id, options);
+    },
+    transitionMission(id: string, nextStatus: RunStatus, options?: TransitionOptions) {
+      return runCoordinator.transition(id, nextStatus, options);
+    },
+    listMissions() {
+      return runCoordinator.list();
+    },
+    listActivityEvents(limit = 100) {
+      const boundedLimit = Number.isSafeInteger(limit) ? Math.max(1, Math.min(limit, 200)) : 100;
+      return journal.snapshot().slice(-boundedLimit).reverse().map(record => {
+        const payload = record.payload && typeof record.payload === "object" ? record.payload as Record<string, unknown> : {};
+        let summary: Record<string, unknown> = {};
+        if (record.type.startsWith("permission.")) {
+          const request = payload.request && typeof payload.request === "object" ? payload.request as Record<string, unknown> : {};
+          summary = {
+            ...(typeof request.capability === "string" ? { capability: request.capability } : {}),
+            ...(typeof request.resource === "string" ? { resource: request.resource } : {}),
+            ...(typeof payload.status === "string" ? { status: payload.status } : {}),
+            ...(typeof payload.reason === "string" ? { reason: payload.reason } : {}),
+          };
+        } else if (record.type === "run.created") {
+          const snapshot = payload.snapshot && typeof payload.snapshot === "object" ? payload.snapshot as Record<string, unknown> : {};
+          summary = { runId: snapshot.id, status: snapshot.status };
+        } else if (record.type === "run.transitioned") {
+          summary = { runId: payload.runId, status: payload.nextStatus };
+        } else if (record.type === "model.outcome.recorded") {
+          summary = {
+            providerId: payload.providerId, modelId: payload.modelId, taskKind: payload.taskKind,
+            succeeded: payload.succeeded, verified: payload.verified,
+          };
+        }
+        return { sequence: record.sequence, at: record.at, type: record.type, payload: summary };
+      });
+    },
     async dispose() {
       try {
         await host.stop();
       } finally {
-        await journal.close();
+        await runCoordinator.close();
       }
     },
   });

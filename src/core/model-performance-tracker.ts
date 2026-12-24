@@ -45,8 +45,8 @@ function isOutcome(value: unknown): value is ModelOutcomeRecord {
 
 /**
  * Rebuilds task-specific model history from the hash-chained journal.
- * Only the trusted agent/verifier runtime should record outcomes; UI inputs
- * and model self-reports must never be treated as verification evidence.
+ * Only the trusted Core runtime records outcomes after checking a completed
+ * mission's durable review evidence. Model self-reports are never evidence.
  */
 export function createModelPerformanceTracker(journal: ModelOutcomeJournal): ModelPerformanceTracker {
   const profiles = new Map<string, ModelOutcomeRecord[]>();

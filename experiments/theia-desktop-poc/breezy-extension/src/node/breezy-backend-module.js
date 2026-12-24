@@ -5,6 +5,7 @@ import { WorkspaceServer } from "@theia/workspace/lib/common";
 import { BreezyRunnerService, breezyRunnerPath } from "../common/breezy-runner-protocol.js";
 import { createBreezyDesktopRuntime } from "./breezy-desktop-runtime.js";
 import { createRequire } from "node:module";
+import { resolveRunnerEntryPath } from "./runner-entry-path.mjs";
 import path from "node:path";
 import { lstat } from "node:fs/promises";
 
@@ -12,34 +13,71 @@ class BreezyRunnerServiceImpl {
     constructor(workspaceServer) {
         this.workspaceServer = workspaceServer;
         this.runtimes = new Map();
+        this.trustedWorkspaceUris = new Set();
     }
-    async getWorkspaceRoot() {
+    async getWorkspaceRoot(expectedWorkspaceUri, allowInactive = false) {
         const uriString = await this.workspaceServer.getMostRecentlyUsedWorkspace();
-        if (!uriString) throw new Error("Open a local project folder before using Breezy workspace tools.");
-        const uri = new URI(uriString);
-        if (uri.scheme !== "file") throw new Error("Remote workspaces are not enabled for Breezy Runner yet.");
-        const root = uri.path.fsPath();
+        if (typeof expectedWorkspaceUri !== "string" || !expectedWorkspaceUri.trim()) {
+            throw new Error("Breezy requests must be pinned to the workspace that initiated them.");
+        }
+        const activeUri = uriString ? new URI(uriString) : undefined;
+        const requestedUri = new URI(expectedWorkspaceUri);
+        if (!activeUri || activeUri.toString() !== requestedUri.toString()) {
+            if (!allowInactive || !this.trustedWorkspaceUris.has(requestedUri.toString())) {
+                throw new Error("The active workspace changed while this Breezy operation was pending. Retry from the originating project.");
+            }
+        } else {
+            this.trustedWorkspaceUris.add(activeUri.toString());
+        }
+        if (requestedUri.scheme !== "file") throw new Error("Remote workspaces are not enabled for Breezy Runner yet.");
+        const root = requestedUri.path.fsPath();
         if (!(await lstat(root)).isDirectory()) {
             throw new Error("Breezy Runner currently requires one local folder, not a multi-root workspace file.");
         }
         return root;
     }
-    async execute(request, approved) {
-        const root = await this.getWorkspaceRoot();
+    async execute(request, approved, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
         return runtime.execute({ ...request, approved: approved === true });
     }
-    async getModelAdaptation(input) {
-        const root = await this.getWorkspaceRoot();
+    async getModelAdaptation(input, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
         const runtime = await this.getRuntime(root);
         return runtime.getModelAdaptation(input);
+    }
+    async createMission(id, options, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.createMission(id, options);
+    }
+    async transitionMission(id, nextStatus, options, expectedWorkspaceUri) {
+        const allowInactive = nextStatus === "paused" || nextStatus === "cancelled";
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, allowInactive);
+        const runtime = await this.getRuntime(root);
+        return runtime.transitionMission(id, nextStatus, options);
+    }
+    async listMissions(expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.listMissions();
+    }
+    async listActivityEvents(limit, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.listActivityEvents(limit);
+    }
+    async recordMissionReviewOutcome(runId, outcome, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.recordMissionReviewOutcome(runId, outcome);
     }
     async getRuntime(root) {
         const key = path.resolve(root);
         if (!this.runtimes.has(key)) {
             const require = createRequire(import.meta.url);
-            const extensionRoot = path.dirname(require.resolve("@breezy-harness/theia-extension/package.json"));
-            const entry = path.join(extensionRoot, "src", "node", "runner.mjs");
+            const packageJsonPath = require.resolve("@breezy-harness/theia-extension/package.json");
+            const entry = resolveRunnerEntryPath(packageJsonPath);
             this.runtimes.set(key, createBreezyDesktopRuntime(key, entry));
         }
         return this.runtimes.get(key);
