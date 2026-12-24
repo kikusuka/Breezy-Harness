@@ -213,7 +213,6 @@ export class BreezyMissionsWidget extends Widget {
         this.busyIds.add(itemId);
         this.render();
         let runId = item.runId;
-        let boundSessionId;
         try {
             let snapshot = runId ? this.runSnapshots.get(runId) : undefined;
             if (!snapshot || TERMINAL_STATES.has(snapshot.status)) {
@@ -235,7 +234,6 @@ export class BreezyMissionsWidget extends Widget {
 
             let session = item.sessionId ? await this.chatService.getOrRestoreSession(item.sessionId) : undefined;
             if (!session) session = this.chatService.createSession(ChatAgentLocation.Panel, { focus: true });
-            boundSessionId = session.id;
             BreezyWorkspaceBindings.bind(session.id, workspaceUri);
             const modelOverride = session.model.settings?.commonSettings?.modelId;
             const selectedModel = modelOverride
