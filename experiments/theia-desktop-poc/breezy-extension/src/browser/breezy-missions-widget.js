@@ -82,6 +82,9 @@ export class BreezyMissionsWidget extends Widget {
         this.approvalSection = document.createElement('section');
         this.approvalSection.className = 'breezy-mission-approvals';
         this.content.appendChild(this.approvalSection);
+        this.recoverySection = document.createElement('section');
+        this.recoverySection.className = 'breezy-mission-recovery';
+        this.content.appendChild(this.recoverySection);
         this.list = document.createElement('div');
         this.list.className = 'breezy-missions-list';
         this.content.appendChild(this.list);
@@ -168,6 +171,7 @@ export class BreezyMissionsWidget extends Widget {
                 const transcripts = await Promise.all(detailRuns.map(run => this.runnerClient.listMissionTranscript(run.id, workspaceUri).catch(() => undefined)));
                 detailRuns.forEach((run, index) => { if (transcripts[index]) this.runTranscripts.set(run.id, transcripts[index]); });
                 this.unresolvedDispatches = await this.runnerClient.listUnresolvedToolDispatches(workspaceUri).catch(() => []);
+                this.renderRecoveryActions();
                 this.runtimeAvailable = true;
                 this.status.textContent = this.unresolvedDispatches.length
                     ? 'Recovered mission state. ' + this.unresolvedDispatches.length + ' tool dispatch(es) have uncertain outcomes; they will not be replayed automatically.'
@@ -367,6 +371,7 @@ export class BreezyMissionsWidget extends Widget {
             await this.refreshApprovals();
             const runs = await this.runnerClient.listMissions(workspaceUri);
             this.unresolvedDispatches = await this.runnerClient.listUnresolvedToolDispatches(workspaceUri).catch(() => this.unresolvedDispatches);
+            this.renderRecoveryActions();
             const snapshot = runs.find(run => run.id === runId);
             if (!snapshot) return;
             const details = await this.runnerClient.getMissionDetails(runId, workspaceUri).catch(() => undefined);
@@ -387,33 +392,49 @@ export class BreezyMissionsWidget extends Widget {
         this.status.textContent = 'Mission is still running. Its durable state remains available in this project.';
     }
 
-    async reconcileMission(itemId) {
-        const item = this.items.find(candidate => candidate.id === itemId);
+    renderRecoveryActions() {
+        this.recoverySection.replaceChildren();
+        if (!this.unresolvedDispatches.length) return;
+        const heading = document.createElement('h3');
+        heading.textContent = 'Interrupted operations need review';
+        this.recoverySection.appendChild(heading);
+        for (const dispatch of this.unresolvedDispatches) {
+            const row = document.createElement('article');
+            row.className = 'breezy-mission-recovery-item';
+            const description = document.createElement('p');
+            description.textContent = dispatch.tool + ' · ' + dispatch.callId + ' · inspect the workspace before deciding.';
+            const applied = document.createElement('button');
+            applied.type = 'button';
+            applied.textContent = 'Already applied';
+            applied.addEventListener('click', () => { void this.reconcileDispatch(dispatch, 'applied'); });
+            const notApplied = document.createElement('button');
+            notApplied.type = 'button';
+            notApplied.textContent = 'Not applied';
+            notApplied.addEventListener('click', () => { void this.reconcileDispatch(dispatch, 'not_applied'); });
+            row.append(description, applied, notApplied);
+            this.recoverySection.appendChild(row);
+        }
+    }
+
+    async reconcileDispatch(dispatch, outcome) {
+        const item = this.items.find(candidate => candidate.runId === dispatch.runId);
         const workspaceUri = this.getWorkspaceUri();
-        if (!item?.runId || !workspaceUri || this.busyIds.has(itemId)) return;
-        const pending = this.unresolvedDispatches.filter(dispatch => dispatch.runId === item.runId);
-        if (!pending.length) return;
-        this.busyIds.add(itemId);
+        if (!item || !workspaceUri || this.busyIds.has(item.id)) return;
+        this.busyIds.add(item.id);
         this.render();
         try {
-            const notes = [];
-            for (const dispatch of pending) {
-                const applied = window.confirm('An operation was interrupted (' + dispatch.tool + ').\n\nInspect the workspace first. Did this operation already take effect?\n\nOK = Yes. Cancel = No.');
-                await this.runnerClient.reconcileToolDispatch(
-                    item.runId, dispatch.callId, applied ? 'applied' : 'not_applied', workspaceUri
-                );
-                notes.push(applied
-                    ? 'Interrupted ' + dispatch.tool + ' operation was confirmed applied. Inspect current state and do not repeat it blindly.'
-                    : 'Interrupted ' + dispatch.tool + ' operation was confirmed not applied. Reconsider it only after checking current state.');
-            }
-            const combined = [item.recoveryNotes, ...notes].filter(Boolean).join('\n');
-            await this.saveMissionPatch(item.id, { recoveryNotes: combined }, workspaceUri);
+            await this.runnerClient.reconcileToolDispatch(dispatch.runId, dispatch.callId, outcome, workspaceUri);
+            const note = outcome === 'applied'
+                ? 'Interrupted ' + dispatch.tool + ' operation was confirmed applied. Inspect current state and do not repeat it blindly.'
+                : 'Interrupted ' + dispatch.tool + ' operation was confirmed not applied. Reconsider it only after checking current state.';
+            await this.saveMissionPatch(item.id, { recoveryNotes: [item.recoveryNotes, note].filter(Boolean).join('\\n') }, workspaceUri);
             this.unresolvedDispatches = await this.runnerClient.listUnresolvedToolDispatches(workspaceUri);
-            this.status.textContent = 'Recovery decision saved. The next attempt will receive this context and inspect the current workspace before acting.';
+            this.renderRecoveryActions();
+            this.status.textContent = 'Recovery decision saved. The next attempt will inspect the current workspace before acting.';
         } catch (error) {
             this.status.textContent = error instanceof Error ? error.message : 'Could not reconcile the interrupted operation.';
         } finally {
-            this.busyIds.delete(itemId);
+            this.busyIds.delete(item.id);
             this.render();
         }
     }
@@ -553,7 +574,7 @@ export class BreezyMissionsWidget extends Widget {
             else if (state === 'verifying') action('Mark reviewed', id => this.verifyMission(id));
             else if (state === 'paused') {
                 const uncertain = this.unresolvedDispatches.some(dispatch => dispatch.runId === item.runId);
-                action(uncertain ? 'Reconcile' : 'Start new attempt', id => uncertain ? this.reconcileMission(id) : this.runMission(id));
+                if (!uncertain) action('Start new attempt', id => this.runMission(id));
             } else if (state === 'waiting') action('Answer', id => this.answerMission(id));
             else if (state === 'replanning') action('Inspect', id => this.load(), true);
             else if (state !== 'completed') action(state === 'failed' || state === 'cancelled' ? 'Run again' : 'Start', id => this.runMission(id));
