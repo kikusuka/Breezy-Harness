@@ -120,7 +120,21 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
               ...(typeof args.command === "string" ? { command: args.command } : {}),
               ...(Array.isArray(args.args) && args.args.every(value => typeof value === "string") ? { args: args.args as string[] } : {}),
             };
-            const response = await gateway.execute(request);
+            const cancelPendingApproval = () => {
+              const pending = pendingApprovals.get(request.id);
+              if (pending) {
+                pendingApprovals.delete(request.id);
+                clearTimeout(pending.timer);
+                pending.resolve(false);
+              }
+            };
+            signal.addEventListener("abort", cancelPendingApproval, { once: true });
+            let response;
+            try {
+              response = await gateway.execute(request);
+            } finally {
+              signal.removeEventListener("abort", cancelPendingApproval);
+            }
             if (!response.ok) throw new Error(response.error?.message ?? "Runner operation failed.");
             if (method === "write") {
               const readback = await gateway.execute({ version: 1, id: randomUUID(), method: "read", path: request.path });
