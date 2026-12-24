@@ -21,7 +21,7 @@ function setup(model: MissionModel, verifier?: MissionVerifier, tools?: MissionT
   });
 }
 describe("MissionAgentLoop", () => {
-  it("executes tools and only completes after independent evidence", async () => {
+  it("executes tools, verifies the result, and requires explicit user review", async () => {
     const model = { next: vi.fn()
       .mockResolvedValueOnce({ kind: "tool_calls", calls: [{ id: "call-1", name: "read_file", arguments: { path: "README.md" } }] })
       .mockResolvedValueOnce({ kind: "final", summary: "The project README is understood." }) };
