@@ -176,7 +176,7 @@ export class BreezyMissionsWidget extends Widget {
                 this.runSnapshots = new Map(runs.map(run => [run.id, run]));
                 this.runDetails.clear();
                 this.runTranscripts.clear();
-                const detailRuns = runs.filter(run => ['verifying', 'waiting', 'failed', 'completed'].includes(run.status));
+                const detailRuns = runs.filter(run => ['verifying', 'waiting', 'failed', 'completed', 'paused', 'cancelled'].includes(run.status));
                 const details = await Promise.all(detailRuns.map(run => this.runnerClient.getMissionDetails(run.id, workspaceUri).catch(() => undefined)));
                 detailRuns.forEach((run, index) => { if (details[index]) this.runDetails.set(run.id, details[index]); });
                 const transcripts = await Promise.all(detailRuns.map(run => this.runnerClient.listMissionTranscript(run.id, workspaceUri).catch(() => undefined)));
