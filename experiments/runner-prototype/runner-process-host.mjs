@@ -4,8 +4,20 @@ import path from "node:path";
 
 const MAX_LINE = 1024 * 1024;
 const MAX_PENDING = 64;
+const RUNNER_ENV_KEYS = ["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR"];
+
+/** Pass only runtime essentials to Runner; never inherit provider/API credentials or NODE_OPTIONS. */
+export function createRunnerEnvironment(source = process.env) {
+  const env = {};
+  for (const key of RUNNER_ENV_KEYS) {
+    const value = source[key];
+    if (typeof value === "string" && value.length > 0) env[key] = value;
+  }
+  return Object.freeze(env);
+}
+
 export class RunnerProcessHost {
-  constructor({ workspaceRoot, runnerEntry, timeoutMs = 15000, nodePath = process.execPath, env = process.env }) {
+  constructor({ workspaceRoot, runnerEntry, timeoutMs = 15000, nodePath = process.execPath, env = createRunnerEnvironment() }) {
     if (!workspaceRoot || !runnerEntry) throw new Error("workspaceRoot and runnerEntry are required.");
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new Error("Invalid Runner timeout.");
     Object.assign(this, { workspaceRoot: path.resolve(workspaceRoot), runnerEntry: path.resolve(runnerEntry), timeoutMs, nodePath, env });
