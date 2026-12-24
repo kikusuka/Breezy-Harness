@@ -2,10 +2,8 @@ import type { RunnerRequest, RunnerResponse, RunnerTransport } from "./runner-ga
 import type { RunnerProcessHost } from "../../experiments/runner-prototype/runner-process-host.mjs";
 
 /**
- * Adapts the independently-correlated JSONL process host to the Core transport
- * contract. The host owns its wire request IDs; Core keeps its operation ID.
- * This adapter restores the Core ID only after the host has matched the wire
- * response to the corresponding pending request.
+ * Adapts the JSONL process host without rewriting response identity. The
+ * Core gateway validates that Runner returns the exact operation ID.
  */
 export function createRunnerProcessTransport(host: Pick<RunnerProcessHost, "request">): RunnerTransport {
   return Object.freeze({
@@ -14,10 +12,7 @@ export function createRunnerProcessTransport(host: Pick<RunnerProcessHost, "requ
       if (!response || typeof response !== "object" || typeof response.ok !== "boolean") {
         throw new Error("Runner process returned a malformed response.");
       }
-      return {
-        ...response,
-        id: request.id,
-      };
+      return response;
     },
   });
 }

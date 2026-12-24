@@ -127,7 +127,7 @@ export class BreezyWorkspaceWidget extends Widget {
 
         const boundary = document.createElement('div');
         boundary.className = 'breezy-workspace-boundary';
-        boundary.textContent = 'Agent execution is not connected in this POC yet.';
+        boundary.textContent = 'Workspace tools use Core and Runner. File writes require one-time approval; one local folder is supported.';
         this.content.appendChild(boundary);
 
         this.node.appendChild(this.content);

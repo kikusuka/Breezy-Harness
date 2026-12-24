@@ -3,7 +3,7 @@
   "name": "@breezy-harness/theia-extension",
   "version": "0.0.1",
   "type": "module",
-  "description": "Breezy Harness workspace view for the Theia Electron proof of concept",
+  "description": "Breezy Harness Theia workspace and permission-controlled execution bridge",
   "license": "UNLICENSED",
   "dependencies": {
     "@theia/core": "1.78.0",
@@ -14,7 +14,8 @@
   },
   "theiaExtensions": [
     {
-      "frontend": "src/browser/breezy-frontend-module"
+      "frontend": "src/browser/breezy-frontend-module",
+      "backend": "src/node/breezy-backend-module"
     }
   ]
 }

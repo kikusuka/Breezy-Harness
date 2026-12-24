@@ -58,3 +58,22 @@ describe("Core to isolated Runner process transport", () => {
     await expect(readFile(path.join(workspaces[0], "hello.txt"), "utf8")).resolves.toBe("hello from Runner");
   });
 });
+
+  it("preserves Runner response IDs instead of masking a protocol mismatch", async () => {
+    const transport = createRunnerProcessTransport({
+      request: async () => ({ id: "runner-returned-a-different-id", ok: true, result: {} }),
+    });
+    await expect(transport.request({
+      version: 1, id: "core-operation-expected", method: "status",
+    })).resolves.toMatchObject({ id: "runner-returned-a-different-id" });
+    const gateway = createPermissionEnforcedRunnerGateway({
+      transport,
+      journal: { append: async () => ({}) },
+      getPolicies: () => [],
+      context: { projectId: "project-1" },
+    });
+    await expect(gateway.execute({
+      version: 1, id: "core-operation-expected", method: "status",
+    })).rejects.toMatchObject({ code: "INVALID_RUNNER_RESPONSE" });
+  });
+
