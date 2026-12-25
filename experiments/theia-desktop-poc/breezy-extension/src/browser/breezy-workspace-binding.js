@@ -24,6 +24,13 @@ export const BreezyWorkspaceBindings = Object.freeze({
     get(sessionId) {
         return sessionWorkspaceUris.get(sessionId);
     },
+    rebindWorkspace(sessionId, expectedWorkspaceUri, nextWorkspaceUri) {
+        if (sessionWorkspaceUris.get(sessionId) !== expectedWorkspaceUri
+            || typeof nextWorkspaceUri !== 'string' || !nextWorkspaceUri.trim()) {
+            throw new Error('The chat session workspace binding changed before it could be upgraded.');
+        }
+        sessionWorkspaceUris.set(sessionId, nextWorkspaceUri);
+    },
     setProject(sessionId, projectUri) {
         if (typeof sessionId !== 'string' || !sessionId.trim()
             || typeof projectUri !== 'string' || !projectUri.trim()) {
