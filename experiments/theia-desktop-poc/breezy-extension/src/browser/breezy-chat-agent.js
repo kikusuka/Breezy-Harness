@@ -3,6 +3,7 @@ import { ChatService } from '@theia/ai-chat/lib/common';
 import { injectable, inject } from '@theia/core/shared/inversify';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
+import { PreferenceService } from '@theia/core/lib/common/preferences';
 import { BreezyWorkspaceBindings, getWorkspaceIdentity } from './breezy-workspace-binding.js';
 
 export const BREEZY_AGENT_PROMPT = Object.freeze({
@@ -57,11 +58,12 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
     prompts = [{ id: BREEZY_AGENT_PROMPT.id, defaultVariant: BREEZY_AGENT_PROMPT, variants: [] }];
     functions = ['breezy_list_projects', 'breezy_list_files', 'breezy_read_file', 'breezy_write_file'];
 
-    constructor(runnerClient, workspaceService, chatService) {
+    constructor(runnerClient, workspaceService, chatService, preferenceService) {
         super();
         this.runnerClient = runnerClient;
         this.workspaceService = workspaceService;
         this.chatService = chatService;
+        this.preferenceService = preferenceService;
         this.activeRequests = new Map();
         this.sessionListener = this.chatService.onSessionEvent(event => {
             if (event.type === 'deleted') BreezyWorkspaceBindings.clear(event.sessionId);
@@ -105,7 +107,8 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
             const workspaceUri = boundWorkspaceUri || currentWorkspaceUri;
             BreezyWorkspaceBindings.bind(context.model.id, workspaceUri);
             const preferredProjectUri = BreezyWorkspaceBindings.getProject(context.model.id);
-            const profileRoot = localRoots.find(root => root.resource.toString() === preferredProjectUri) || localRoots[0];
+            const allowedRoots = this.preferenceService.get('breezy.workspace.repositoryMode', 'multiple') === 'multiple' ? localRoots : localRoots.slice(0, 1);
+            const profileRoot = allowedRoots.find(root => root.resource.toString() === preferredProjectUri) || allowedRoots[0];
             BreezyWorkspaceBindings.setProject(context.model.id, profileRoot.resource.toString());
             const requestId = context.request.id;
             this.activeRequests.set(requestId, { sessionId: context.model.id, workspaceUri });
@@ -147,4 +150,5 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
 inject(BreezyRunnerClient)(BreezyChatAgent, undefined, 0);
 inject(WorkspaceService)(BreezyChatAgent, undefined, 1);
 inject(ChatService)(BreezyChatAgent, undefined, 2);
+inject(PreferenceService)(BreezyChatAgent, undefined, 3);
 injectable()(BreezyChatAgent);
