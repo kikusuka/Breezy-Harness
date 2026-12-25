@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MissionAgentLoop, type MissionModel, type MissionToolExecutor, type MissionVerifier } from "./mission-agent-loop";
+import { MissionAgentLoop, type MissionMessage, type MissionModel, type MissionToolExecutor, type MissionVerifier } from "./mission-agent-loop";
 import { createDurableRunCoordinator, type RunEventJournal } from "./durable-run-coordinator";
 
 function createJournal(): RunEventJournal {
@@ -212,7 +212,7 @@ describe("MissionAgentLoop", () => {
     await coordinator.transition("run-restart", "paused");
 
     const execute = vi.fn(async () => "must not replay");
-    const model = { next: vi.fn(async ({ history }) => {
+    const model = { next: vi.fn(async ({ history }: { history: readonly MissionMessage[] }) => {
       expect(history.map(message => message.content)).toContain("previous result");
       return { kind: "final" as const, summary: "Continued from recovered history." };
     }) };
