@@ -4,16 +4,18 @@ import { CommandRegistry } from '@theia/core/lib/common';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { LanguageModelRegistry } from '@theia/ai-core/lib/common';
 import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
+import { PreferenceService } from '@theia/core/lib/common/preferences';
 
 export class BreezyAgentsWidget extends Widget {
     static ID = 'breezy.agents';
 
-    constructor(workspaceService, languageModelRegistry, runnerClient, commandRegistry) {
+    constructor(workspaceService, languageModelRegistry, runnerClient, commandRegistry, preferenceService) {
         super();
         this.workspaceService = workspaceService;
         this.languageModelRegistry = languageModelRegistry;
         this.runnerClient = runnerClient;
         this.commandRegistry = commandRegistry;
+        this.preferenceService = preferenceService;
         this.modelProfileRevision = 0;
         this.id = BreezyAgentsWidget.ID;
         this.title.label = 'Agents';
@@ -153,6 +155,13 @@ export class BreezyAgentsWidget extends Widget {
             void this.refreshModelProfile();
         });
         this.disposed.connect(() => this.workspaceListener.dispose());
+        this.preferenceListener = this.preferenceService.onPreferenceChanged(event => {
+            if (event.preferenceName === 'breezy.workspace.repositoryMode') {
+                this.updateContext();
+                void this.refreshModelProfile();
+            }
+        });
+        this.disposed.connect(() => this.preferenceListener.dispose());
         this.updateContext();
         void this.refreshModelProfile();
     }
@@ -176,7 +185,8 @@ export class BreezyAgentsWidget extends Widget {
 
     updateContext() {
         const roots = this.workspaceService.tryGetRoots();
-        const localRoots = roots.filter(root => root.resource.scheme === 'file');
+        const availableRoots = roots.filter(root => root.resource.scheme === 'file');
+        const localRoots = this.preferenceService.get('breezy.workspace.repositoryMode', 'multiple') === 'multiple' ? availableRoots : availableRoots.slice(0, 1);
         const previous = this.projectSelect.value;
         this.projectSelect.replaceChildren();
         for (const root of localRoots) {
@@ -196,7 +206,8 @@ export class BreezyAgentsWidget extends Widget {
 
     async refreshModelProfile() {
         const revision = ++this.modelProfileRevision;
-        const roots = this.workspaceService.tryGetRoots().filter(root => root.resource.scheme === 'file');
+        const availableRoots = this.workspaceService.tryGetRoots().filter(root => root.resource.scheme === 'file');
+        const roots = this.preferenceService.get('breezy.workspace.repositoryMode', 'multiple') === 'multiple' ? availableRoots : availableRoots.slice(0, 1);
         const selectedRoot = roots.find(root => root.resource.toString() === this.projectSelect.value) || roots[0];
         if (!selectedRoot) {
             this.runtimeBadge.textContent = 'Project required';
@@ -282,4 +293,5 @@ inject(WorkspaceService)(BreezyAgentsWidget, undefined, 0);
 inject(LanguageModelRegistry)(BreezyAgentsWidget, undefined, 1);
 inject(BreezyRunnerClient)(BreezyAgentsWidget, undefined, 2);
 inject(CommandRegistry)(BreezyAgentsWidget, undefined, 3);
+inject(PreferenceService)(BreezyAgentsWidget, undefined, 4);
 injectable()(BreezyAgentsWidget);
