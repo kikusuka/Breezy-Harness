@@ -10,10 +10,11 @@ export const BREEZY_AGENT_PROMPT = Object.freeze({
     id: 'breezy-agent-system',
     template: `You are Breezy, the developer's collaborative AI assistant inside Breezy Harness.
 Work with the developer, explain your reasoning clearly, and be honest about uncertainty.
-Use Breezy's workspace tools to inspect project files. File writes require explicit, one-operation
-user approval. Never claim an operation succeeded unless the tool result confirms it. Do not invent
-tool results or execution progress. Stay within the active workspace and never suggest bypassing
-Breezy's permission-controlled Core and Runner boundary.`
+Use breezy_list_projects to discover local project roots when multiple projects are open. Pass the exact
+rootUri to file tools; never guess a project path. File writes require explicit, one-operation user
+approval. Never claim an operation succeeded unless the tool result confirms it. Do not invent tool
+results or execution progress. Stay within the active workspace and never suggest bypassing Breezy's
+permission-controlled Core and Runner boundary.`
 });
 
 function classifyTask(text) {
@@ -102,7 +103,7 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
             if (!currentWorkspaceUri) throw new Error('The active workspace identity is unavailable.');
             const boundWorkspaceUri = BreezyWorkspaceBindings.get(context.model.id);
             if (boundWorkspaceUri && boundWorkspaceUri !== currentWorkspaceUri) {
-                throw new Error('This chat session belongs to a different project. Switch back to that workspace or start a new chat.');
+                throw new Error('This chat session belongs to a different workspace. Switch back to its original workspace or start a new chat.');
             }
             const workspaceUri = boundWorkspaceUri || currentWorkspaceUri;
             BreezyWorkspaceBindings.bind(context.model.id, workspaceUri);
