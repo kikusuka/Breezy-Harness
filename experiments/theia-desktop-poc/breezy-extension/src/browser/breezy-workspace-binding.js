@@ -17,7 +17,7 @@ export const BreezyWorkspaceBindings = Object.freeze({
         }
         const existing = sessionWorkspaceUris.get(sessionId);
         if (existing && existing !== workspaceUri) {
-            throw new Error('This chat session is bound to a different project. Open its original workspace to continue.');
+            throw new Error('This chat session is bound to a different workspace. Open its original workspace to continue.');
         }
         sessionWorkspaceUris.set(sessionId, workspaceUri);
     },
