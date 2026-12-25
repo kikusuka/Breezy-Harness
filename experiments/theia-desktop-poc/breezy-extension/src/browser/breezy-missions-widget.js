@@ -101,7 +101,7 @@ export class BreezyMissionsWidget extends Widget {
         this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => { void this.handleWorkspaceChange(); });
         this.disposed.connect(() => this.workspaceListener.dispose());
         this.preferenceListener = this.preferenceService.onPreferenceChanged(event => {
-            if (event.preferenceName === 'breezy.workspace.repositoryMode') void this.load();
+            if (event.preferenceName === 'breezy.workspace.repositoryMode') void this.applyRepositoryModeChange();
         });
         this.disposed.connect(() => this.preferenceListener.dispose());
         this.approvalPoll = setInterval(() => { void this.refreshApprovals(); }, 1500);
@@ -132,6 +132,11 @@ export class BreezyMissionsWidget extends Widget {
             this.pausedRunIds.delete(item.runId);
             // A process restart also recovers any durable run left in running state.
         }
+    }
+
+    async applyRepositoryModeChange() {
+        this.refreshProjectOptions();
+        await this.selectProject(this.selectedProjectUri);
     }
 
     async selectProject(nextWorkspaceUri) {
