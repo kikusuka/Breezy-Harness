@@ -101,9 +101,16 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
             }
             const currentWorkspaceUri = getWorkspaceIdentity(this.workspaceService);
             if (!currentWorkspaceUri) throw new Error('The active workspace identity is unavailable.');
-            const boundWorkspaceUri = BreezyWorkspaceBindings.get(context.model.id);
+            let boundWorkspaceUri = BreezyWorkspaceBindings.get(context.model.id);
             if (boundWorkspaceUri && boundWorkspaceUri !== currentWorkspaceUri) {
-                throw new Error('This chat session belongs to a different workspace. Switch back to its original workspace or start a new chat.');
+                const workspaceStat = this.workspaceService.workspace;
+                const wasBoundFolder = localRoots.some(root => root.resource.toString() === boundWorkspaceUri);
+                if (workspaceStat?.isFile && wasBoundFolder) {
+                    BreezyWorkspaceBindings.rebindWorkspace(context.model.id, boundWorkspaceUri, currentWorkspaceUri);
+                    boundWorkspaceUri = currentWorkspaceUri;
+                } else {
+                    throw new Error('This chat session belongs to a different workspace. Switch back to its original workspace or start a new chat.');
+                }
             }
             const workspaceUri = boundWorkspaceUri || currentWorkspaceUri;
             BreezyWorkspaceBindings.bind(context.model.id, workspaceUri);
