@@ -27,6 +27,13 @@ test("stores a selected project separately from the workspace session binding", 
   assert.equal(BreezyWorkspaceBindings.getProject(sessionId), undefined);
 });
 
+test("upgrades a folder-bound session to its containing multi-root workspace", () => {
+  const sessionId = "workspace-upgrade-test";
+  BreezyWorkspaceBindings.bind(sessionId, "file:///work/api");
+  BreezyWorkspaceBindings.rebindWorkspace(sessionId, "file:///work/api", "file:///work/demo.code-workspace");
+  assert.equal(BreezyWorkspaceBindings.get(sessionId), "file:///work/demo.code-workspace");
+});
+
 test("uses the workspace file identity for multi-root sessions", () => {
   const workspaceService = {
     workspace: { resource: { toString: () => "file:///work/demo.code-workspace" } },
