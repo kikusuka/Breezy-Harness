@@ -207,7 +207,7 @@ export class BreezyWorkspaceWidget extends Widget {
         const mode = this.preferenceService.get('breezy.mode', 'standard');
         this.modeSelect.select.value = mode;
         this.advancedSettings.hidden = mode !== 'developer';
-        this.repositorySelect.select.value = this.preferenceService.get('breezy.workspace.repositoryMode', 'single');
+        this.repositorySelect.select.value = this.preferenceService.get('breezy.workspace.repositoryMode', 'multiple');
         this.agentsSelect.select.value = this.preferenceService.get('breezy.workspace.agentsPerProject', 'multiple');
         this.contextSelect.select.value = this.preferenceService.get('breezy.workspace.agentContext', 'isolated');
         this.layoutCheckbox.checked = this.preferenceService.get('breezy.workspace.adaptiveLayout', true);
