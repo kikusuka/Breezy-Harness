@@ -213,7 +213,7 @@ describe("MissionAgentLoop", () => {
 
     const execute = vi.fn(async () => "must not replay");
     const model = { next: vi.fn(async ({ history }: { history: readonly MissionMessage[] }) => {
-      expect(history.map(message => message.content)).toContain("previous result");
+      expect(history.map((message: MissionMessage) => message.content)).toContain("previous result");
       return { kind: "final" as const, summary: "Continued from recovered history." };
     }) };
     const loop = new MissionAgentLoop({
