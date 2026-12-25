@@ -1,4 +1,13 @@
 const sessionWorkspaceUris = new Map();
+const sessionProjectUris = new Map();
+
+export function getWorkspaceIdentity(workspaceService) {
+    const workspaceUri = workspaceService?.workspace?.resource?.toString();
+    if (typeof workspaceUri === 'string' && workspaceUri) return workspaceUri;
+    const roots = workspaceService?.tryGetRoots?.() || [];
+    return roots.map(root => root.resource.toString()).sort().join('|') || undefined;
+}
+
 
 export const BreezyWorkspaceBindings = Object.freeze({
     bind(sessionId, workspaceUri) {
@@ -16,6 +25,6 @@ export const BreezyWorkspaceBindings = Object.freeze({
         return sessionWorkspaceUris.get(sessionId);
     },
     clear(sessionId) {
-        sessionWorkspaceUris.delete(sessionId);
+        sessionWorkspaceUris.delete(sessionId);\n        sessionProjectUris.delete(sessionId);
     }
 });
