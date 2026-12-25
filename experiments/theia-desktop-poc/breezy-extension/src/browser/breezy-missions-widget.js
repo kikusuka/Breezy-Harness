@@ -72,8 +72,7 @@ export class BreezyMissionsWidget extends Widget {
         this.projectSelect.className = 'breezy-missions-project-select';
         this.projectSelect.setAttribute('aria-label', 'Project for this mission');
         this.projectSelect.addEventListener('change', () => {
-            this.selectedProjectUri = this.projectSelect.value || undefined;
-            void this.load();
+            void this.selectProject(this.projectSelect.value || undefined);
         });
         this.form.append(this.projectSelect, this.input, this.submit);
         this.form.addEventListener('submit', event => {
@@ -127,6 +126,20 @@ export class BreezyMissionsWidget extends Widget {
             this.pausedRunIds.delete(item.runId);
             // A process restart also recovers any durable run left in running state.
         }
+    }
+
+    async selectProject(nextWorkspaceUri) {
+        const previousWorkspaceUri = this.currentWorkspaceUri;
+        if (previousWorkspaceUri && previousWorkspaceUri !== nextWorkspaceUri) {
+            for (const item of this.items) {
+                const snapshot = item.runId ? this.runSnapshots.get(item.runId) : undefined;
+                if (snapshot?.status === 'running' || snapshot?.status === 'waiting') {
+                    await this.pauseMissionForWorkspaceChange(item, previousWorkspaceUri);
+                }
+            }
+        }
+        this.selectedProjectUri = nextWorkspaceUri;
+        await this.load();
     }
 
     refreshProjectOptions() {
