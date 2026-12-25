@@ -6,7 +6,7 @@ import { ChatAgentLocation, ChatService } from '@theia/ai-chat/lib/common';
 import { LanguageModelRegistry } from '@theia/ai-core/lib/common';
 import { PreferenceService } from '@theia/core/lib/common/preferences';
 import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
-import { BreezyWorkspaceBindings } from './breezy-workspace-binding.js';
+import { BreezyWorkspaceBindings, getWorkspaceIdentity } from './breezy-workspace-binding.js';
 import { parseMissions, serializeMissions, MAX_MISSIONS } from './mission-store.js';
 
 const STORE_NAME = 'missions.json';
@@ -332,7 +332,8 @@ export class BreezyMissionsWidget extends Widget {
         try {
             const session = item.sessionId ? await this.chatService.getOrRestoreSession(item.sessionId) : undefined;
             const activeSession = session || this.chatService.createSession(ChatAgentLocation.Panel, { focus: true });
-            BreezyWorkspaceBindings.bind(activeSession.id, workspaceUri);
+            BreezyWorkspaceBindings.bind(activeSession.id, getWorkspaceIdentity(this.workspaceService));
+            BreezyWorkspaceBindings.setProject(activeSession.id, workspaceUri);
             const modelOverride = activeSession.model.settings?.commonSettings?.modelId;
             const selectedModel = modelOverride
                 ? await this.languageModelRegistry.getLanguageModel(modelOverride)
@@ -521,7 +522,8 @@ export class BreezyMissionsWidget extends Widget {
             if (!model || model.id !== item.modelId || model.status?.status !== 'ready') {
                 throw new Error('The original selected model is unavailable or not ready. No substitute was selected.');
             }
-            BreezyWorkspaceBindings.bind(session.id, workspaceUri);
+            BreezyWorkspaceBindings.bind(session.id, getWorkspaceIdentity(this.workspaceService));
+            BreezyWorkspaceBindings.setProject(session.id, workspaceUri);
             this.chatService.setActiveSession(session.id, { focus: true });
             await this.runnerClient.resumeMissionAfterRestart({
                 runId: item.runId, missionId: item.id, title: item.title,
