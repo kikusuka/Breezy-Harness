@@ -106,6 +106,9 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       }
       const existingRun = runCoordinator.get(input.runId);
       if (input.resumeExisting === true) {
+        if (missionLoops.has(input.runId)) {
+          throw new Error("This mission is already attached to the current desktop process.");
+        }
         if (!existingRun || existingRun.status !== "paused") {
           throw new Error("Only a paused mission can be resumed after a desktop restart.");
         }
