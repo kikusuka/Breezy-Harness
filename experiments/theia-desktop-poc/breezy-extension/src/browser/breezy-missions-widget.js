@@ -450,6 +450,42 @@ export class BreezyMissionsWidget extends Widget {
         }
     }
 
+    async resumeAfterRestart(itemId) {
+        const item = this.items.find(candidate => candidate.id === itemId);
+        const workspaceUri = this.getWorkspaceUri();
+        if (!item?.runId || !item.modelId || !item.sessionId || !workspaceUri || this.busyIds.has(itemId)) return;
+        const uncertain = this.unresolvedDispatches.some(dispatch => dispatch.runId === item.runId);
+        if (uncertain) {
+            this.status.textContent = 'Inspect and reconcile every interrupted operation before resuming this mission.';
+            return;
+        }
+        this.busyIds.add(itemId);
+        this.render();
+        try {
+            const session = await this.chatService.getOrRestoreSession(item.sessionId);
+            if (!session || session.id !== item.sessionId) {
+                throw new Error('The original chat session could not be restored. The mission was not resumed.');
+            }
+            const model = await this.languageModelRegistry.getLanguageModel(item.modelId);
+            if (!model || model.id !== item.modelId || model.status?.status !== 'ready') {
+                throw new Error('The original selected model is unavailable or not ready. No substitute was selected.');
+            }
+            BreezyWorkspaceBindings.bind(session.id, workspaceUri);
+            this.chatService.setActiveSession(session.id, { focus: true });
+            await this.runnerClient.resumeMissionAfterRestart({
+                runId: item.runId, missionId: item.id, title: item.title,
+                objective: item.title, modelId: item.modelId, sessionId: item.sessionId
+            }, workspaceUri);
+            this.status.textContent = 'Mission resumed from its durable transcript using the original model and session.';
+            void this.pollMission(item.runId, workspaceUri);
+        } catch (error) {
+            this.status.textContent = error instanceof Error ? error.message : 'Could not recover this mission.';
+        } finally {
+            this.busyIds.delete(itemId);
+            this.render();
+        }
+    }
+
     async answerMission(itemId) {
         const item = this.items.find(candidate => candidate.id === itemId);
         const workspaceUri = this.getWorkspaceUri();
@@ -585,6 +621,7 @@ export class BreezyMissionsWidget extends Widget {
             else if (state === 'verifying') action('Mark reviewed', id => this.verifyMission(id));
             else if (state === 'paused') {
                 const uncertain = this.unresolvedDispatches.some(dispatch => dispatch.runId === item.runId);
+                if (!uncertain && item.modelId && item.sessionId) action('Resume after restart', id => this.resumeAfterRestart(id));
                 if (!uncertain) action('Start new attempt', id => this.runMission(id));
             } else if (state === 'waiting') action('Answer', id => this.answerMission(id));
             else if (state === 'replanning') action('Inspect', id => this.load(), true);
