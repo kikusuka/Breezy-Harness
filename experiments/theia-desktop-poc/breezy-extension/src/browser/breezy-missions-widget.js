@@ -68,7 +68,14 @@ export class BreezyMissionsWidget extends Widget {
         this.submit = document.createElement('button');
         this.submit.type = 'submit';
         this.submit.textContent = 'Add mission';
-        this.form.append(this.input, this.submit);
+        this.projectSelect = document.createElement('select');
+        this.projectSelect.className = 'breezy-missions-project-select';
+        this.projectSelect.setAttribute('aria-label', 'Project for this mission');
+        this.projectSelect.addEventListener('change', () => {
+            this.selectedProjectUri = this.projectSelect.value || undefined;
+            void this.load();
+        });
+        this.form.append(this.projectSelect, this.input, this.submit);
         this.form.addEventListener('submit', event => {
             event.preventDefault();
             void this.addMission();
@@ -122,20 +129,39 @@ export class BreezyMissionsWidget extends Widget {
         }
     }
 
+    refreshProjectOptions() {
+        const roots = this.workspaceService.tryGetRoots().filter(root => root.resource.scheme === 'file');
+        const previous = this.selectedProjectUri || this.projectSelect.value;
+        this.projectSelect.replaceChildren();
+        for (const root of roots) {
+            const option = document.createElement('option');
+            option.value = root.resource.toString();
+            option.textContent = root.name || root.resource.path.base;
+            option.title = root.resource.toString();
+            this.projectSelect.appendChild(option);
+        }
+        const selected = roots.find(root => root.resource.toString() === previous) || roots[0];
+        this.selectedProjectUri = selected?.resource.toString();
+        this.projectSelect.value = this.selectedProjectUri || '';
+        this.projectSelect.hidden = roots.length < 2;
+        return roots;
+    }
+
     getWorkspaceUri() {
-        const roots = this.workspaceService.tryGetRoots();
-        return roots.length === 1 && roots[0].resource.scheme === 'file'
-            ? roots[0].resource.toString() : undefined;
+        const roots = this.workspaceService.tryGetRoots().filter(root => root.resource.scheme === 'file');
+        const selected = roots.find(root => root.resource.toString() === this.selectedProjectUri) || roots[0];
+        return selected?.resource.toString();
     }
 
     getStoreUri() {
-        const roots = this.workspaceService.tryGetRoots();
-        if (roots.length !== 1 || roots[0].resource.scheme !== 'file') return undefined;
-        return roots[0].resource.resolve('.breezy').resolve(STORE_NAME);
+        const root = this.workspaceService.tryGetRoots().find(item => item.resource.toString() === this.getWorkspaceUri());
+        if (!root || root.resource.scheme !== 'file') return undefined;
+        return root.resource.resolve('.breezy').resolve(STORE_NAME);
     }
 
     async load() {
         const revision = ++this.loadRevision;
+        this.refreshProjectOptions();
         const uri = this.getStoreUri();
         const workspaceUri = this.getWorkspaceUri();
         const previousWorkspaceUri = this.currentWorkspaceUri;
@@ -157,7 +183,7 @@ export class BreezyMissionsWidget extends Widget {
             this.renderApprovals();
             this.renderRecoveryActions();
             this.status.textContent = this.workspaceService.tryGetRoots().length
-                ? 'Open one local project folder to use its mission list.'
+                ? 'Select a local project folder to use its mission list.'
                 : 'Open a local project folder to create project missions.';
             this.render();
             return;
@@ -201,7 +227,7 @@ export class BreezyMissionsWidget extends Widget {
     }
 
     async persist(uri, snapshot) {
-        if (!uri) throw new Error('Open exactly one local project folder before saving missions.');
+        if (!uri) throw new Error('Select a local project folder before saving missions.');
         const folder = uri.parent;
         if (!await this.fileService.exists(folder)) await this.fileService.createFolder(folder);
         await this.fileService.write(uri, serializeMissions(snapshot));
@@ -224,7 +250,7 @@ export class BreezyMissionsWidget extends Widget {
         const workspaceUri = this.getWorkspaceUri();
         if (!title) return;
         if (!workspaceUri) {
-            this.status.textContent = 'Open one local project folder before adding a mission.';
+            this.status.textContent = 'Select a local project folder before adding a mission.';
             return;
         }
         if (this.items.length >= MAX_MISSIONS) {
@@ -268,7 +294,7 @@ export class BreezyMissionsWidget extends Widget {
         const workspaceUri = this.getWorkspaceUri();
         if (!item || this.busyIds.has(itemId)) return;
         if (!workspaceUri) {
-            this.status.textContent = 'Open one local project folder before running a mission.';
+            this.status.textContent = 'Select a local project folder before running a mission.';
             return;
         }
         if (!this.runtimeAvailable) {
