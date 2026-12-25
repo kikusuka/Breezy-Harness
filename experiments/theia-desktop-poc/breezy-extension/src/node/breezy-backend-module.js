@@ -43,7 +43,7 @@ class BreezyRunnerServiceImpl {
             }
             const source = await readFile(activePath, "utf8");
             const parseErrors = [];
-            const workspaceData = jsoncparser.parse(source, parseErrors, { allowTrailingComma: true });
+            const workspaceData = jsoncparser.parse(jsoncparser.stripComments(source), parseErrors, { allowTrailingComma: true });
             if (parseErrors.length || !workspaceData || !Array.isArray(workspaceData.folders)) {
                 throw new Error("The active multi-root workspace file is invalid; no project root was trusted.");
             }
