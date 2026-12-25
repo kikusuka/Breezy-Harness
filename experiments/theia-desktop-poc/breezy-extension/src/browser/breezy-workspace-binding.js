@@ -24,7 +24,18 @@ export const BreezyWorkspaceBindings = Object.freeze({
     get(sessionId) {
         return sessionWorkspaceUris.get(sessionId);
     },
+    setProject(sessionId, projectUri) {
+        if (typeof sessionId !== 'string' || !sessionId.trim()
+            || typeof projectUri !== 'string' || !projectUri.trim()) {
+            throw new TypeError('A chat session and project URI are required.');
+        }
+        sessionProjectUris.set(sessionId, projectUri);
+    },
+    getProject(sessionId) {
+        return sessionProjectUris.get(sessionId);
+    },
     clear(sessionId) {
-        sessionWorkspaceUris.delete(sessionId);\n        sessionProjectUris.delete(sessionId);
+        sessionWorkspaceUris.delete(sessionId);
+        sessionProjectUris.delete(sessionId);
     }
 });
