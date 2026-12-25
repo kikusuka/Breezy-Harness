@@ -118,7 +118,7 @@ export class BreezyWorkspaceWidget extends Widget {
 
         this.settingsNote = document.createElement('p');
         this.settingsNote.className = 'breezy-workspace-settings-note';
-        this.settingsNote.textContent = 'Developer Mode reveals more controls. It never bypasses approvals or changes execution permissions.';
+        this.settingsNote.textContent = 'V1 executes against one local project folder and one mission model at a time. Multi-repository, multi-agent, and adaptive-layout selections are saved preferences, not active execution features yet. Developer Mode never bypasses approvals.';
         this.settings.appendChild(this.settingsNote);
         this.settingsError = document.createElement('p');
         this.settingsError.className = 'breezy-workspace-settings-error';
@@ -127,7 +127,7 @@ export class BreezyWorkspaceWidget extends Widget {
 
         const boundary = document.createElement('div');
         boundary.className = 'breezy-workspace-boundary';
-        boundary.textContent = 'Workspace tools use Core and Runner. File writes require one-time approval; one local folder is supported.';
+        boundary.textContent = 'Workspace tools use Core and Runner. Writes and declared project checks require one-time approval; arbitrary shell commands are disabled.';
         this.content.appendChild(boundary);
 
         this.node.appendChild(this.content);

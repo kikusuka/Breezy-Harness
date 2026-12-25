@@ -30,7 +30,8 @@ describe("MissionAgentLoop", () => {
     }]);
     const loop = setup(model, { verify });
     const handle = await loop.start({ id: "mission-1", title: "Inspect project", objective: "Read README.md." });
-    expect((await handle.completion).status).toBe("completed");
+    expect((await handle.completion).status).toBe("verifying");
+    expect((await loop.review(handle.runId)).status).toBe("completed");
     expect(verify).toHaveBeenCalledOnce();
     await loop.close();
   });
@@ -71,6 +72,110 @@ describe("MissionAgentLoop", () => {
     const result = await loop.cancel(handle.runId);
     expect(result.status).toBe("cancelled");
     expect(observed?.aborted).toBe(true);
+    await loop.close();
+  });
+  it("journals tool-dispatch intent before invoking a side-effecting tool", async () => {
+    const journal = createJournal();
+    const order: string[] = [];
+    const loop = new MissionAgentLoop({
+      journal,
+      model: { next: vi.fn()
+        .mockResolvedValueOnce({ kind: "tool_calls", calls: [
+          { id: "call-intent", name: "write_file", arguments: { path: "note.txt", content: "hello" } },
+        ] })
+        .mockResolvedValueOnce({ kind: "final", summary: "The note was written." }) },
+      tools: { execute: async () => { order.push("dispatch"); return "written"; } },
+      verifier: { verify: async () => [{ id: "verified", kind: "test", summary: "The write was independently checked.", recordedAt: new Date(Date.now() - 100).toISOString() }] },
+      createId: () => "run-intent",
+      maxTurns: 2,
+    });
+    const handle = await loop.start({ id: "mission-intent", title: "Write note", objective: "Write note.txt." });
+    expect((await handle.completion).status).toBe("verifying");
+    expect((await loop.review(handle.runId)).status).toBe("completed");
+    const events = journal.snapshot().map(event => event.type);
+    expect(events.indexOf("mission.tool-dispatch-started")).toBeGreaterThan(-1);
+    expect(events.indexOf("mission.tool-dispatch-started")).toBeLessThan(events.indexOf("mission.tool-result"));
+    const transcript = journal.snapshot().filter(event => event.type === "mission.message").map(event => (event.payload as { message: { role: string; content: string } }).message);
+    expect(transcript.map(message => message.role)).toEqual(["user", "assistant", "tool", "assistant"]);
+    expect(transcript[0].content).toBe("Write note.txt.");
+    expect(transcript[2].content).toBe("written");
+    expect(order).toEqual(["dispatch"]);
+    await loop.close();
+  });
+  it("pauses a waiting mission for workspace changes and resumes it explicitly", async () => {
+    const loop = new MissionAgentLoop({
+      journal: createJournal(),
+      model: { next: vi.fn()
+        .mockResolvedValueOnce({ kind: "needs_input", question: "Which target should I use?" })
+        .mockResolvedValueOnce({ kind: "final", summary: "Completed with the supplied target." }) },
+      tools: { execute: async () => "unused" },
+      verifier: { verify: async () => [{ id: "evidence", kind: "test", summary: "Checked.", recordedAt: new Date().toISOString() }] },
+      createId: () => "run-pause-waiting",
+    });
+    const handle = await loop.start({ id: "mission-pause-waiting", title: "Wait", objective: "Need one detail." });
+    for (let attempt = 0; attempt < 20 && loop.get(handle.runId)?.status !== "waiting"; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    expect(loop.get(handle.runId)?.status).toBe("waiting");
+    await loop.pause(handle.runId);
+    expect(loop.get(handle.runId)?.status).toBe("paused");
+    await loop.resume(handle.runId, "Use the current project.");
+    expect((await handle.completion).status).toBe("verifying");
+    await loop.close();
+  });
+  it("rejects duplicate tool call IDs before a second dispatch", async () => {
+    const execute = vi.fn(async () => "first result");
+    const loop = new MissionAgentLoop({
+      journal: createJournal(),
+      model: { next: async () => ({ kind: "tool_calls", calls: [
+        { id: "duplicate", name: "read_file", arguments: { path: "a.txt" } },
+        { id: "duplicate", name: "write_file", arguments: { path: "b.txt", content: "x" } },
+      ] }) },
+      tools: { execute },
+      verifier: { verify: async () => [] },
+      createId: () => "run-duplicate-call",
+    });
+    const handle = await loop.start({ id: "mission-duplicate-call", title: "Check IDs", objective: "Check tool IDs." });
+    expect((await handle.completion).status).toBe("failed");
+    expect(execute).toHaveBeenCalledOnce();
+    await loop.close();
+  });
+  it("persists failed tool output in the recoverable transcript", async () => {
+    const journal = createJournal();
+    const loop = new MissionAgentLoop({
+      journal,
+      model: { next: async () => ({ kind: "tool_calls", calls: [
+        { id: "call-failed", name: "write_file", arguments: { path: "note.txt", content: "hello" } },
+      ] }) },
+      tools: { execute: async () => { throw new Error("approval denied"); } },
+      verifier: { verify: async () => [] },
+      createId: () => "run-failed-tool",
+    });
+    const handle = await loop.start({ id: "mission-failed-tool", title: "Write note", objective: "Write note.txt." });
+    expect((await handle.completion).status).toBe("failed");
+    const transcript = journal.snapshot().filter(event => event.type === "mission.message")
+      .map(event => (event.payload as { message: { role: string; content: string } }).message);
+    expect(transcript.at(-1)).toMatchObject({ role: "tool", content: "Tool failed: approval denied" });
+    await loop.close();
+  });
+  it("reports a tool dispatch without a durable result as uncertain after restart", async () => {
+    const journal = createJournal();
+    await journal.append("mission.tool-dispatch-started", {
+      runId: "run-interrupted", callId: "call-interrupted", tool: "write_file",
+    });
+    const loop = new MissionAgentLoop({
+      journal,
+      model: { next: async () => ({ kind: "final", summary: "No replay should occur." }) },
+      tools: { execute: vi.fn(async () => "unexpected replay") },
+      verifier: { verify: async () => [] },
+    });
+    expect(loop.listUnresolvedToolDispatches()).toEqual([{
+      runId: "run-interrupted", callId: "call-interrupted", tool: "write_file",
+    }]);
+    await journal.append("mission.tool-dispatch-reconciled", {
+      runId: "run-interrupted", callId: "call-interrupted", outcome: "applied",
+    });
+    expect(loop.listUnresolvedToolDispatches()).toEqual([]);
     await loop.close();
   });
   it("rejects invalid mission input", async () => {

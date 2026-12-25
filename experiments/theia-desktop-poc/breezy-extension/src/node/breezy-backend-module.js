@@ -1,37 +1,164 @@
-import { ConnectionHandler,RpcConnectionHandler } from "@theia/core/lib/common/messaging";
-import { ContainerModule,inject,injectable } from "@theia/core/shared/inversify";
+import { ConnectionHandler, RpcConnectionHandler } from "@theia/core/lib/common/messaging";
+import { inject, injectable } from "@theia/core/shared/inversify";
+import { ConnectionContainerModule } from "@theia/core/lib/node/messaging/connection-container-module";
 import URI from "@theia/core/lib/common/uri";
 import { WorkspaceServer } from "@theia/workspace/lib/common";
-import { BreezyRunnerService,breezyRunnerPath } from "../common/breezy-runner-protocol.js";
+import { LanguageModelRegistry } from "@theia/ai-core/lib/common";
+import { CancellationTokenSource } from "@theia/core";
+import { BreezyRunnerService, breezyRunnerPath } from "../common/breezy-runner-protocol.js";
 import { createBreezyDesktopRuntime } from "./breezy-desktop-runtime.js";
 import { createRequire } from "node:module";
+import { resolveRunnerEntryPath } from "./runner-entry-path.mjs";
 import path from "node:path";
 import { lstat } from "node:fs/promises";
+
 class BreezyRunnerServiceImpl {
- constructor(workspaceServer){this.workspaceServer=workspaceServer;this.runtimes=new Map();}
- async execute(request,approved){
-  const uriString=await this.workspaceServer.getMostRecentlyUsedWorkspace();
-  if(!uriString)throw new Error("Open a local project folder before using Breezy workspace tools.");
-  const uri=new URI(uriString);
-  if(uri.scheme!=="file")throw new Error("Remote workspaces are not enabled for Breezy Runner yet.");
-  const root=uri.path.fsPath();
-  if(!(await lstat(root)).isDirectory())throw new Error("Breezy Runner currently requires one local folder, not a multi-root workspace file.");
-  const runtime=await this.getRuntime(root);
-  return runtime.execute({...request,approved:approved===true});
- }
- async getRuntime(root){
-  const path=await import("node:path"),key=path.resolve(root);
-  if(!this.runtimes.has(key)){const require=createRequire(import.meta.url);
-   const extensionRoot=path.dirname(require.resolve("@breezy-harness/theia-extension/package.json"));
-   const entry=path.join(extensionRoot,"src","node","runner.mjs");
-   this.runtimes.set(key,createBreezyDesktopRuntime(key,entry));}
-  return this.runtimes.get(key);
- }
- async dispose(){const all=await Promise.all(this.runtimes.values());await Promise.all(all.map(x=>x.dispose()));this.runtimes.clear();}
+    constructor(workspaceServer, languageModelRegistry) {
+        this.workspaceServer = workspaceServer;
+        this.languageModelRegistry = languageModelRegistry;
+        this.runtimes = new Map();
+        this.trustedWorkspaceUris = new Set();
+    }
+    async getWorkspaceRoot(expectedWorkspaceUri, allowInactive = false) {
+        const uriString = await this.workspaceServer.getMostRecentlyUsedWorkspace();
+        if (typeof expectedWorkspaceUri !== "string" || !expectedWorkspaceUri.trim()) {
+            throw new Error("Breezy requests must be pinned to the workspace that initiated them.");
+        }
+        const activeUri = uriString ? new URI(uriString) : undefined;
+        const requestedUri = new URI(expectedWorkspaceUri);
+        if (!activeUri || activeUri.toString() !== requestedUri.toString()) {
+            if (!allowInactive || !this.trustedWorkspaceUris.has(requestedUri.toString())) {
+                throw new Error("The active workspace changed while this Breezy operation was pending. Retry from the originating project.");
+            }
+        } else {
+            this.trustedWorkspaceUris.add(activeUri.toString());
+        }
+        if (requestedUri.scheme !== "file") throw new Error("Remote workspaces are not enabled for Breezy Runner yet.");
+        const root = requestedUri.path.fsPath();
+        if (!(await lstat(root)).isDirectory()) {
+            throw new Error("Breezy Runner currently requires one local folder, not a multi-root workspace file.");
+        }
+        return root;
+    }
+    async execute(request, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.execute(request);
+    }
+    async getModelAdaptation(input, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.getModelAdaptation(input);
+    }
+    async createMission(id, options, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.createMission(id, options);
+    }
+    async listPendingApprovals(expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.listPendingApprovals();
+    }
+    async resolveApproval(id, approved, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.resolveApproval(id, approved === true);
+    }
+    async startMission(input, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        const model = await this.languageModelRegistry.getLanguageModel(input?.modelId);
+        if (!model || model.status?.status !== "ready") {
+            throw new Error("The exact selected model is unavailable. Choose a ready model; Breezy will not silently substitute another.");
+        }
+        return runtime.startMission(input, model, () => new CancellationTokenSource());
+    }
+    async getMissionDetails(runId, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.getMissionDetails(runId);
+    }
+    async listUnresolvedToolDispatches(expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.listUnresolvedToolDispatches();
+    }
+    async reconcileToolDispatch(runId, callId, outcome, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        if (outcome !== "applied" && outcome !== "not_applied") throw new Error("A valid reconciliation outcome is required.");
+        return runtime.reconcileToolDispatch(runId, callId, outcome);
+    }
+    async reviewMission(runId, summary, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.reviewMission(runId, summary);
+    }
+    async pauseMission(runId, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.pauseMission(runId);
+    }
+    async resumeMission(runId, input, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.resumeMission(runId, input);
+    }
+    async cancelMission(runId, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.cancelMission(runId);
+    }
+    async transitionMission(id, nextStatus, options, expectedWorkspaceUri) {
+        const allowInactive = nextStatus === "paused" || nextStatus === "cancelled";
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, allowInactive);
+        const runtime = await this.getRuntime(root);
+        return runtime.transitionMission(id, nextStatus, options);
+    }
+    async listMissions(expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.listMissions();
+    }
+    async listMissionTranscript(runId, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
+        const runtime = await this.getRuntime(root);
+        return runtime.listMissionTranscript(runId);
+    }
+    async listActivityEvents(limit, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.listActivityEvents(limit);
+    }
+    async recordMissionReviewOutcome(runId, outcome, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        return runtime.recordMissionReviewOutcome(runId, outcome);
+    }
+    async getRuntime(root) {
+        const key = path.resolve(root);
+        if (!this.runtimes.has(key)) {
+            const require = createRequire(import.meta.url);
+            const packageJsonPath = require.resolve("@breezy-harness/theia-extension/package.json");
+            const entry = resolveRunnerEntryPath(packageJsonPath);
+            this.runtimes.set(key, createBreezyDesktopRuntime(key, entry));
+        }
+        return this.runtimes.get(key);
+    }
+    async dispose() {
+        const all = await Promise.all(this.runtimes.values());
+        await Promise.all(all.map(runtime => runtime.dispose()));
+        this.runtimes.clear();
+    }
 }
-inject(WorkspaceServer)(BreezyRunnerServiceImpl,undefined,0);
+inject(WorkspaceServer)(BreezyRunnerServiceImpl, undefined, 0);
+inject(LanguageModelRegistry)(BreezyRunnerServiceImpl, undefined, 1);
 injectable()(BreezyRunnerServiceImpl);
-export default new ContainerModule(bind=>{
- bind(BreezyRunnerService).to(BreezyRunnerServiceImpl).inSingletonScope();
- bind(ConnectionHandler).toDynamicValue(ctx=>new RpcConnectionHandler(breezyRunnerPath,()=>ctx.container.get(BreezyRunnerService))).inSingletonScope();
+
+export default ConnectionContainerModule.create(({ bind }) => {
+    bind(BreezyRunnerService).to(BreezyRunnerServiceImpl).inSingletonScope();
+    bind(ConnectionHandler)
+        .toDynamicValue(ctx => new RpcConnectionHandler(breezyRunnerPath, () => ctx.container.get(BreezyRunnerService)))
+        .inSingletonScope();
 });

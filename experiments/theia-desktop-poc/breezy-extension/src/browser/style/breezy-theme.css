@@ -1,0 +1,333 @@
+/* Shared Breezy visual language: icy accents, quiet surfaces, and Theia-aware contrast. */
+.breezy-home-widget,
+.breezy-agents-widget,
+.breezy-missions-widget,
+.breezy-activity-widget,
+.breezy-workspace-widget {
+    --breezy-canvas: var(--theia-editor-background);
+    --breezy-surface: var(--theia-sideBar-background);
+    --breezy-ink: var(--theia-ui-font-color1);
+    --breezy-muted: var(--theia-descriptionForeground);
+    --breezy-line: var(--theia-panel-border);
+    --breezy-line-strong: var(--theia-dropdown-border);
+    --breezy-blue: var(--theia-button-background);
+    --breezy-blue-hover: var(--theia-button-hoverBackground);
+    --breezy-focus: var(--theia-focusBorder);
+    color: var(--breezy-ink);
+    background: var(--breezy-canvas);
+    font-family: var(--theia-ui-font-family, system-ui, sans-serif);
+}
+.breezy-home-content,
+.breezy-agents-content,
+.breezy-missions-content,
+.breezy-activity-content,
+.breezy-workspace-content {
+    color: var(--breezy-ink);
+    line-height: 1.5;
+}
+.breezy-home-content h1,
+.breezy-agents-content h1,
+.breezy-missions-content h2,
+.breezy-activity-content h2,
+.breezy-workspace-content h2 {
+    color: var(--breezy-ink);
+    text-wrap: balance;
+}
+.breezy-home-project,
+.breezy-home-empty,
+.breezy-home-metric,
+.breezy-home-action,
+.breezy-agents-roster,
+.breezy-agents-center,
+.breezy-agents-controls,
+.breezy-agents-model-profile,
+.breezy-mission-row,
+.breezy-activity-item {
+    border-color: var(--breezy-line);
+    border-radius: 10px;
+    background: var(--breezy-surface);
+}
+.breezy-home-action,
+.breezy-agents-composer-footer button,
+.breezy-missions-form button,
+.breezy-activity-heading button,
+.breezy-workspace-open,
+.breezy-workspace-action {
+    transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+.breezy-home-action:focus-visible,
+.breezy-agents-prompt:focus-visible,
+.breezy-agents-composer-footer button:focus-visible,
+.breezy-agents-controls button:focus-visible,
+.breezy-missions-form input:focus-visible,
+.breezy-missions-form button:focus-visible,
+.breezy-mission-row input:focus-visible,
+.breezy-activity-heading button:focus-visible,
+.breezy-workspace-open:focus-visible,
+.breezy-workspace-select:focus-visible,
+.breezy-workspace-toggle input:focus-visible,
+.breezy-workspace-action:focus-visible {
+    outline: 2px solid var(--breezy-focus);
+    outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .breezy-home-widget *,
+    .breezy-agents-widget *,
+    .breezy-missions-widget *,
+    .breezy-activity-widget *,
+    .breezy-workspace-widget * {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
+
+
+/* Breezy personality layer: soft, bright, rounded, and intentionally not VS Code. */
+.breezy-home-widget,
+.breezy-agents-widget,
+.breezy-missions-widget,
+.breezy-activity-widget,
+.breezy-workspace-widget {
+    --breezy-canvas: #171d25;
+    --breezy-surface: #242e38;
+    --breezy-ink: #f5f3ee;
+    --breezy-muted: #b6c1ca;
+    --breezy-line: #3b4a56;
+    --breezy-line-strong: #536574;
+    --breezy-blue: #8cc9ff;
+    --breezy-blue-hover: #b1dcff;
+    --breezy-focus: #88e1e6;
+    --breezy-control: #1c2731;
+    --breezy-info-surface: #293944;
+    --breezy-button-ink: #17232d;
+    color: var(--breezy-ink);
+    background: var(--breezy-canvas);
+}
+
+.breezy-home-content,
+.breezy-agents-content,
+.breezy-missions-content,
+.breezy-activity-content,
+.breezy-workspace-content {
+    color: var(--breezy-ink);
+}
+
+.breezy-home-content h1,
+.breezy-agents-content h1,
+.breezy-missions-content h2,
+.breezy-activity-content h2,
+.breezy-workspace-content h2 {
+    color: #f5f6f4;
+    letter-spacing: -.04em;
+}
+
+.breezy-home-intro,
+.breezy-missions-intro,
+.breezy-activity-intro,
+.breezy-workspace-description,
+.breezy-home-project span,
+.breezy-home-empty,
+.breezy-home-metric-label,
+.breezy-home-metric-detail,
+.breezy-home-status,
+.breezy-missions-status,
+.breezy-activity-status {
+    color: var(--breezy-muted);
+}
+
+.breezy-home-project,
+.breezy-home-empty,
+.breezy-home-metric,
+.breezy-home-action,
+.breezy-agents-roster,
+.breezy-agents-center,
+.breezy-agents-controls,
+.breezy-agents-model-profile,
+.breezy-mission-row,
+.breezy-activity-item,
+.breezy-workspace-settings {
+    border-color: var(--breezy-line);
+    border-radius: 16px;
+    background: var(--breezy-surface);
+    box-shadow: 0 5px 18px rgb(4 13 25 / 12%);
+}
+
+.breezy-home-project,
+.breezy-home-metric,
+.breezy-agents-roster,
+.breezy-agents-center,
+.breezy-agents-controls,
+.breezy-agents-model-profile,
+.breezy-mission-row,
+.breezy-activity-item,
+.breezy-workspace-settings {
+    padding: 16px;
+}
+
+.breezy-home-action,
+.breezy-agents-composer-footer button,
+.breezy-missions-form button,
+.breezy-mission-actions button,
+.breezy-mission-approval button,
+.breezy-activity-heading button,
+.breezy-workspace-open,
+.breezy-workspace-action,
+.breezy-workspace-select,
+.breezy-missions-form input,
+.breezy-agents-prompt {
+    border-radius: 12px;
+    transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.breezy-home-action,
+.breezy-workspace-action,
+.breezy-activity-heading button,
+.breezy-mission-actions button,
+.breezy-mission-approval button {
+    border-color: var(--breezy-line);
+    background: #2a3742;
+    color: var(--breezy-ink);
+}
+
+.breezy-home-action:hover:not(:disabled),
+.breezy-workspace-action:hover:not(:disabled),
+.breezy-activity-heading button:hover,
+.breezy-mission-actions button:hover:not(:disabled),
+.breezy-mission-approval button:hover {
+    border-color: #88e1e6;
+    background: #344954;
+    box-shadow: 0 5px 16px rgb(5 16 31 / 20%);
+    transform: translateY(-1px);
+}
+
+.breezy-home-eyebrow,
+.breezy-agents-eyebrow,
+.breezy-workspace-section-label {
+    color: #88e1e6;
+}
+
+.breezy-home-metric-value {
+    color: #a9d6ff;
+}
+
+.breezy-home-project strong,
+.breezy-mission-details strong,
+.breezy-activity-item-top strong,
+.breezy-agents-empty strong {
+    color: #f5f3ee;
+}
+
+.breezy-agents-runtime,
+.breezy-agents-context,
+.breezy-activity-payload,
+.breezy-workspace-root,
+.breezy-mission-approvals {
+    border-color: var(--breezy-line);
+    border-radius: 12px;
+    background: #1c2731;
+}
+
+.breezy-agents-prompt,
+.breezy-missions-form input,
+.breezy-workspace-select {
+    border-color: var(--breezy-line-strong);
+    border-radius: 12px;
+    background: #142338;
+    color: var(--breezy-ink);
+}
+
+.breezy-workspace-open,
+.breezy-missions-form button,
+.breezy-agents-composer-footer button {
+    border: 1px solid #8cc9ff;
+    border-radius: 12px;
+    background: #8cc9ff;
+    color: #17232d;
+    font-weight: 700;
+}
+
+.breezy-workspace-open:hover,
+.breezy-missions-form button:hover,
+.breezy-agents-composer-footer button:hover {
+    border-color: #b1dcff;
+    background: #b1dcff;
+    transform: translateY(-1px);
+}
+
+.breezy-mission-state,
+.breezy-agents-composer-footer span,
+.breezy-agents-controls p,
+.breezy-agents-model-details,
+.breezy-activity-time,
+.breezy-activity-item-top span {
+    color: var(--breezy-muted);
+}
+
+.breezy-home-action:focus-visible,
+.breezy-agents-prompt:focus-visible,
+.breezy-agents-composer-footer button:focus-visible,
+.breezy-agents-controls button:focus-visible,
+.breezy-missions-form input:focus-visible,
+.breezy-missions-form button:focus-visible,
+.breezy-mission-row input:focus-visible,
+.breezy-activity-heading button:focus-visible,
+.breezy-workspace-open:focus-visible,
+.breezy-workspace-select:focus-visible,
+.breezy-workspace-toggle input:focus-visible,
+.breezy-workspace-action:focus-visible {
+    outline-color: #83d9e8;
+    box-shadow: 0 0 0 3px rgb(131 217 232 / 18%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .breezy-home-widget *,
+    .breezy-agents-widget *,
+    .breezy-missions-widget *,
+    .breezy-activity-widget *,
+    .breezy-workspace-widget * {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+
+/* Gentle polish for Theia's existing workbench chrome. Keep theme colors
+   supplied by Theia so the user's selected theme remains authoritative. */
+.theia-app-centers .theia-tab,
+.theia-app-sides .theia-tab {
+    border-radius: 9px;
+    transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.theia-app-centers .theia-tab:hover,
+.theia-app-sides .theia-tab:hover {
+    border-radius: 9px;
+}
+
+.theia-app-centers .theia-tab.active {
+    border-radius: 9px 9px 0 0;
+    box-shadow: inset 0 2px 0 var(--theia-focusBorder);
+}
+
+.theia-app-sides .theia-tab.active {
+    box-shadow: inset 3px 0 0 var(--theia-focusBorder);
+}
+
+.theia-app-centers .theia-tab .theia-tab-close,
+.theia-app-sides .theia-tab .theia-tab-close {
+    border-radius: 7px;
+}
+
+.theia-app-centers .theia-tab:focus-visible,
+.theia-app-sides .theia-tab:focus-visible {
+    outline: 2px solid var(--theia-focusBorder);
+    outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .theia-app-centers .theia-tab,
+    .theia-app-sides .theia-tab {
+        transition: none !important;
+    }
+}

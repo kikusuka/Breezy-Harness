@@ -28,3 +28,41 @@ test('rejects oversized UTF-8 data by bytes, not JavaScript character count', ()
 test('rejects invalid lists before writing', () => {
     assert.throws(() => serializeMissions([{ ...valid, id: '' }]), /invalid mission list/);
 });
+
+test('round-trips durable run and chat recovery references', () => {
+    const linked = {
+        ...valid,
+        runId: 'mission:run-1',
+        sessionId: 'chat-session-1',
+        requestId: 'chat-request-1'
+    };
+    assert.deepEqual(parseMissions(serializeMissions([linked])), [linked]);
+});
+
+test('rejects malformed recovery references', () => {
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, runId: '' }])), /invalid format/);
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, sessionId: 42 }])), /invalid format/);
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, requestId: {} }])), /invalid format/);
+});
+
+test('round-trips model calibration identity with a mission', () => {
+    const linked = {
+        ...valid,
+        providerId: 'local',
+        modelId: 'model-42',
+        taskKind: 'coding'
+    };
+    assert.deepEqual(parseMissions(serializeMissions([linked])), [linked]);
+});
+
+test('rejects invalid model calibration metadata', () => {
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, providerId: '' }])), /invalid format/);
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, modelId: 12 }])), /invalid format/);
+    assert.throws(() => parseMissions(JSON.stringify([{ ...valid, taskKind: 'guess' }])), /invalid format/);
+});
+
+test('round-trips bounded restart reconciliation notes', () => {
+    const linked = { ...valid, recoveryNotes: 'Previous write was confirmed applied; inspect before changing it.' };
+    assert.deepEqual(parseMissions(serializeMissions([linked])), [linked]);
+    assert.throws(() => serializeMissions([{ ...valid, recoveryNotes: 'x'.repeat(4001) }]), /invalid mission list/);
+});
