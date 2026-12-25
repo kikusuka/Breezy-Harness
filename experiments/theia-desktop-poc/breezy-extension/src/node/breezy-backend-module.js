@@ -74,6 +74,18 @@ class BreezyRunnerServiceImpl {
         }
         return runtime.startMission(input, model, () => new CancellationTokenSource());
     }
+    async resumeMissionAfterRestart(input, expectedWorkspaceUri) {
+        const root = await this.getWorkspaceRoot(expectedWorkspaceUri);
+        const runtime = await this.getRuntime(root);
+        const model = await this.languageModelRegistry.getLanguageModel(input?.modelId);
+        if (!model || model.id !== input?.modelId || model.status?.status !== "ready") {
+            throw new Error("The exact original model is unavailable or not ready. No fallback was used.");
+        }
+        if (typeof input?.sessionId !== "string" || !input.sessionId.trim()) {
+            throw new Error("The original chat session is required to recover this mission.");
+        }
+        return runtime.startMission({ ...input, resumeExisting: true }, model, () => new CancellationTokenSource());
+    }
     async getMissionDetails(runId, expectedWorkspaceUri) {
         const root = await this.getWorkspaceRoot(expectedWorkspaceUri, true);
         const runtime = await this.getRuntime(root);

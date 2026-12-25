@@ -1,5 +1,6 @@
 import { createDurableRunCoordinator, type DurableRunCoordinator, type RunEventJournal } from "./durable-run-coordinator";
 import type { RunEvidence, RunSnapshot } from "./run-lifecycle";
+import { recoverMissionExecution } from "./mission-recovery";
 
 export interface MissionDefinition {
   readonly id: string;
@@ -140,6 +141,40 @@ export class MissionAgentLoop {
     return Object.freeze({ runId, completion: active.completion });
   }
 
+  /**
+   * Reattach to a paused durable run after restart. The caller must supply a
+   * freshly resolved model/tool adapter; uncertain side effects are rejected
+   * until the user reconciles them.
+   */
+  async resumeExisting(runId: string): Promise<MissionExecutionHandle> {
+    const current = this.coordinator.get(runId);
+    if (!current || current.status !== "paused") {
+      throw new Error("Only a paused durable mission can be resumed after restart.");
+    }
+    if (this.active.has(runId)) throw new Error("This mission is already active in this process.");
+    const recovered = recoverMissionExecution(this.journal.snapshot(), runId);
+    const history = [...recovered.history];
+    for (const item of recovered.reconciliations) {
+      const content = item.outcome === "applied"
+        ? `Recovery note: interrupted ${item.tool} operation ${item.callId} was confirmed applied. Inspect the current workspace; do not repeat it blindly.`
+        : `Recovery note: interrupted ${item.tool} operation ${item.callId} was confirmed not applied. Inspect the current workspace before deciding whether to retry.`;
+      history.push({ role: "user", content });
+      await this.append("mission.message", { runId, message: { role: "user", content } });
+    }
+    await this.append("mission.resumed-after-restart", {
+      runId, recoveredMessages: history.length, reconciledDispatches: recovered.reconciliations.length,
+    });
+    const active: ActiveMission = {
+      mission: recovered.mission, controller: new AbortController(), history,
+      paused: false, toolCalls: recovered.toolCalls,
+      seenToolCallIds: new Set(recovered.seenToolCallIds),
+      completion: Promise.resolve(current),
+    };
+    this.active.set(runId, active);
+    active.completion = this.execute(runId, active, true, recovered.modelTurns);
+    return Object.freeze({ runId, completion: active.completion });
+  }
+
   async pause(runId: string): Promise<void> {
     const active = this.requireActive(runId);
     const current = this.coordinator.get(runId);
@@ -203,11 +238,14 @@ export class MissionAgentLoop {
     if (this.ownsCoordinator) await this.coordinator.close();
   }
 
-  private async execute(runId: string, active: ActiveMission): Promise<RunSnapshot> {
+  private async execute(runId: string, active: ActiveMission, resumed = false, turnOffset = 0): Promise<RunSnapshot> {
     try {
-      await this.coordinator.transition(runId, "planned");
-      await this.coordinator.transition(runId, "running");
-      for (let turn = 0; turn < this.maxTurns; turn++) {
+      if (resumed) await this.coordinator.transition(runId, "running");
+      else {
+        await this.coordinator.transition(runId, "planned");
+        await this.coordinator.transition(runId, "running");
+      }
+      for (let turn = turnOffset; turn < this.maxTurns; turn++) {
         await this.checkpoint(runId, active);
         assertActive(active.controller.signal);
         const redirect = active.redirect; active.redirect = undefined;

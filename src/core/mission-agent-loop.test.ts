@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { MissionAgentLoop, type MissionModel, type MissionToolExecutor, type MissionVerifier } from "./mission-agent-loop";
-import type { RunEventJournal } from "./durable-run-coordinator";
+import { MissionAgentLoop, type MissionMessage, type MissionModel, type MissionToolExecutor, type MissionVerifier } from "./mission-agent-loop";
+import { createDurableRunCoordinator, type RunEventJournal } from "./durable-run-coordinator";
 
 function createJournal(): RunEventJournal {
   const records: Array<{ sequence: number; type: string; payload: unknown }> = [];
@@ -183,4 +183,53 @@ describe("MissionAgentLoop", () => {
     await expect(loop.start({ id: "m", title: " ", objective: "x" })).rejects.toThrow(/Mission title/);
     await loop.close();
   });
+  it("resumes a paused durable run from its journal without replaying prior tools", async () => {
+    const journal = createJournal();
+    const coordinator = createDurableRunCoordinator(journal);
+    await coordinator.create("run-restart");
+    await coordinator.transition("run-restart", "planned");
+    await coordinator.transition("run-restart", "running");
+    await journal.append("mission.created", {
+      runId: "run-restart",
+      mission: { id: "mission-restart", title: "Continue work", objective: "Inspect the project." },
+    });
+    await journal.append("mission.message", {
+      runId: "run-restart", message: { role: "user", content: "Inspect the project." },
+    });
+    await journal.append("mission.model-turn", { runId: "run-restart", turn: 1, kind: "tool_calls" });
+    await journal.append("mission.message", {
+      runId: "run-restart", message: { role: "assistant", content: "prior tool call" },
+    });
+    await journal.append("mission.tool-dispatch-started", {
+      runId: "run-restart", callId: "prior-call", tool: "read_file",
+    });
+    await journal.append("mission.tool-result", {
+      runId: "run-restart", callId: "prior-call", tool: "read_file", output: "previous result",
+    });
+    await journal.append("mission.message", {
+      runId: "run-restart", message: { role: "tool", toolCallId: "prior-call", content: "previous result" },
+    });
+    await coordinator.transition("run-restart", "paused");
+
+    const execute = vi.fn(async () => "must not replay");
+    const model = { next: vi.fn(async ({ history }: { history: readonly MissionMessage[] }) => {
+      expect(history.map((message: MissionMessage) => message.content)).toContain("previous result");
+      return { kind: "final" as const, summary: "Continued from recovered history." };
+    }) };
+    const loop = new MissionAgentLoop({
+      journal, coordinator, model, tools: { execute },
+      verifier: { verify: async () => [{
+        id: "recovery-evidence", kind: "runtime", summary: "Recovered run verified.", recordedAt: new Date().toISOString(),
+      }] },
+      createId: () => "review-id",
+    });
+
+    const handle = await loop.resumeExisting("run-restart");
+    expect((await handle.completion).status).toBe("verifying");
+    expect(model.next).toHaveBeenCalledOnce();
+    expect(execute).not.toHaveBeenCalled();
+    await loop.close();
+    await coordinator.close();
+  });
+
 });

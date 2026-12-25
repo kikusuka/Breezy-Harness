@@ -9,6 +9,7 @@ import type { RunStatus, TransitionOptions } from "./run-lifecycle";
 import { createModelPerformanceTracker, type ModelOutcomeRecord } from "./model-performance-tracker";
 import { denyUnresolvedApprovalsOnStartup } from "./approval-recovery";
 import { readMissionTranscript } from "./mission-transcript";
+import { readMissionRuntimeBinding } from "./mission-runtime-binding";
 import { deriveModelAdaptation, type AdaptationInput, type ModelAdaptation } from "./model-adaptation";
 import { createPermissionEnforcedRunnerGateway, type RunnerRequest } from "./runner-gateway";
 import { createRunnerProcessTransport } from "./runner-process-transport";
@@ -95,7 +96,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       return { id, approved: approved === true };
     },
     async startMission(input: {
-      runId: string; missionId: string; title: string; objective: string; modelId: string; sessionId: string;
+      runId: string; missionId: string; title: string; objective: string; modelId: string; sessionId: string; resumeExisting?: boolean;
     }, model: TheiaLanguageModel, createCancellationSource: () => TheiaCancellationSource) {
       if (!input || !input.runId || !input.missionId || !input.title || !input.objective || !input.sessionId) {
         throw new Error("A mission ID, title, objective, run ID, and chat session are required.");
@@ -103,7 +104,25 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       if (!model || model.id !== input.modelId || model.status?.status !== "ready") {
         throw new Error("The exact selected Theia model is unavailable or not ready. No fallback was used.");
       }
-      if (runCoordinator.get(input.runId)) throw new Error("This mission run already exists.");
+      const existingRun = runCoordinator.get(input.runId);
+      if (input.resumeExisting === true) {
+        if (missionLoops.has(input.runId)) {
+          throw new Error("This mission is already attached to the current desktop process.");
+        }
+        if (!existingRun || existingRun.status !== "paused") {
+          throw new Error("Only a paused mission can be resumed after a desktop restart.");
+        }
+        const saved = readMissionRuntimeBinding(journal.snapshot(), input.runId);
+        if (saved.modelId !== input.modelId || saved.sessionId !== input.sessionId) {
+          throw new Error("The original model and chat session must be restored exactly before this mission can continue.");
+        }
+      } else {
+        if (existingRun) throw new Error("This mission run already exists.");
+        await journal.append("mission.runtime-binding", {
+          runId: input.runId, modelId: input.modelId, sessionId: input.sessionId,
+          recordedAt: new Date().toISOString(),
+        });
+      }
       const adapter = createTheiaMissionModelAdapter({ model, sessionId: input.sessionId, createCancellationSource });
       const loop = new MissionAgentLoop({
         journal, coordinator: runCoordinator, model: adapter,
@@ -178,7 +197,9 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
         },
       });
       missionLoops.set(input.runId, loop);
-      const handle = await loop.start({ id: input.missionId, title: input.title, objective: input.objective });
+      const handle = input.resumeExisting === true
+        ? await loop.resumeExisting(input.runId)
+        : await loop.start({ id: input.missionId, title: input.title, objective: input.objective });
       return { runId: handle.runId, status: runCoordinator.get(handle.runId)?.status ?? "running" };
     },
     getMissionDetails(runId: string) {
