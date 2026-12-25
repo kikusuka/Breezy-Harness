@@ -12,9 +12,9 @@ export const breezyPreferenceSchema = {
         'breezy.workspace.repositoryMode': {
             type: 'string',
             enum: ['single', 'multiple'],
-            default: 'single',
+            default: 'multiple',
             scope: PreferenceScope.Workspace,
-            description: 'Allow one or multiple repositories in this workspace.'
+            description: 'Choose whether Breezy agent tools can access one or all local project roots in this workspace.'
         },
         'breezy.workspace.agentsPerProject': {
             type: 'string',
