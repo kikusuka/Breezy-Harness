@@ -4,6 +4,7 @@ import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { ChatAgentLocation, ChatService } from '@theia/ai-chat/lib/common';
 import { LanguageModelRegistry } from '@theia/ai-core/lib/common';
+import { PreferenceService } from '@theia/core/lib/common/preferences';
 import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
 import { BreezyWorkspaceBindings } from './breezy-workspace-binding.js';
 import { parseMissions, serializeMissions, MAX_MISSIONS } from './mission-store.js';
@@ -21,13 +22,14 @@ function classifyMissionTask(text) {
 export class BreezyMissionsWidget extends Widget {
     static ID = 'breezy.missions';
 
-    constructor(workspaceService, fileService, chatService, runnerClient, languageModelRegistry) {
+    constructor(workspaceService, fileService, chatService, runnerClient, languageModelRegistry, preferenceService) {
         super();
         this.workspaceService = workspaceService;
         this.fileService = fileService;
         this.chatService = chatService;
         this.runnerClient = runnerClient;
         this.languageModelRegistry = languageModelRegistry;
+        this.preferenceService = preferenceService;
         this.items = [];
         this.runSnapshots = new Map();
         this.runDetails = new Map();
@@ -98,6 +100,10 @@ export class BreezyMissionsWidget extends Widget {
 
         this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => { void this.handleWorkspaceChange(); });
         this.disposed.connect(() => this.workspaceListener.dispose());
+        this.preferenceListener = this.preferenceService.onPreferenceChanged(event => {
+            if (event.preferenceName === 'breezy.workspace.repositoryMode') void this.load();
+        });
+        this.disposed.connect(() => this.preferenceListener.dispose());
         this.approvalPoll = setInterval(() => { void this.refreshApprovals(); }, 1500);
         this.disposed.connect(() => clearInterval(this.approvalPoll));
         void this.load();
@@ -143,7 +149,8 @@ export class BreezyMissionsWidget extends Widget {
     }
 
     refreshProjectOptions() {
-        const roots = this.workspaceService.tryGetRoots().filter(root => root.resource.scheme === 'file');
+        const localRoots = this.workspaceService.tryGetRoots().filter(root => root.resource.scheme === 'file');
+        const roots = this.preferenceService.get('breezy.workspace.repositoryMode', 'multiple') === 'multiple' ? localRoots : localRoots.slice(0, 1);
         const previous = this.selectedProjectUri || this.projectSelect.value;
         this.projectSelect.replaceChildren();
         for (const root of roots) {
@@ -676,4 +683,5 @@ inject(FileService)(BreezyMissionsWidget, undefined, 1);
 inject(ChatService)(BreezyMissionsWidget, undefined, 2);
 inject(BreezyRunnerClient)(BreezyMissionsWidget, undefined, 3);
 inject(LanguageModelRegistry)(BreezyMissionsWidget, undefined, 4);
+inject(PreferenceService)(BreezyMissionsWidget, undefined, 5);
 injectable()(BreezyMissionsWidget);
