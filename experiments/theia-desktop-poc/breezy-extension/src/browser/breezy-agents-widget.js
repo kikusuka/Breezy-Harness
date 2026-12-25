@@ -105,7 +105,11 @@ export class BreezyAgentsWidget extends Widget {
         const workspaceContext = document.createElement('div');
         workspaceContext.className = 'breezy-agents-context';
         this.contextValue = document.createElement('span');
-        workspaceContext.append(this.contextValue);
+        this.projectSelect = document.createElement('select');
+        this.projectSelect.className = 'breezy-agents-project-select';
+        this.projectSelect.setAttribute('aria-label', 'Project for model adaptation');
+        this.projectSelect.addEventListener('change', () => { void this.refreshModelProfile(); });
+        workspaceContext.append(this.contextValue, this.projectSelect);
         this.center.appendChild(workspaceContext);
 
         this.prompt = document.createElement('textarea');
@@ -172,6 +176,19 @@ export class BreezyAgentsWidget extends Widget {
 
     updateContext() {
         const roots = this.workspaceService.tryGetRoots();
+        const localRoots = roots.filter(root => root.resource.scheme === 'file');
+        const previous = this.projectSelect.value;
+        this.projectSelect.replaceChildren();
+        for (const root of localRoots) {
+            const option = document.createElement('option');
+            option.value = root.resource.toString();
+            option.textContent = root.name || root.resource.path.base || root.resource.toString();
+            option.title = root.resource.toString();
+            this.projectSelect.appendChild(option);
+        }
+        const selected = localRoots.find(root => root.resource.toString() === previous) || localRoots[0];
+        this.projectSelect.value = selected?.resource.toString() || '';
+        this.projectSelect.hidden = localRoots.length < 2;
         this.contextValue.textContent = roots.length
             ? 'Workspace: ' + roots.map(root => root.name || root.resource.toString()).join(', ')
             : 'No project folder open';
@@ -179,12 +196,13 @@ export class BreezyAgentsWidget extends Widget {
 
     async refreshModelProfile() {
         const revision = ++this.modelProfileRevision;
-        const roots = this.workspaceService.tryGetRoots();
-        if (roots.length !== 1 || roots[0].resource.scheme !== 'file') {
+        const roots = this.workspaceService.tryGetRoots().filter(root => root.resource.scheme === 'file');
+        const selectedRoot = roots.find(root => root.resource.toString() === this.projectSelect.value) || roots[0];
+        if (!selectedRoot) {
             this.runtimeBadge.textContent = 'Project required';
             this.modelState.textContent = 'Not available';
-            this.modelName.textContent = 'Open one local project folder';
-            this.modelStrategy.textContent = 'Breezy needs a single project to load its local model-performance profile.';
+            this.modelName.textContent = 'Open a local project folder';
+            this.modelStrategy.textContent = 'Breezy needs a local project to load its model-performance profile.';
             this.modelDetails.textContent = 'No model performance or task history is inferred across projects.';
             return;
         }
@@ -220,7 +238,7 @@ export class BreezyAgentsWidget extends Widget {
                 taskKind: 'analysis',
                 complexity: 'medium',
                 requestedToolUse: true
-            }, roots[0].resource.toString());
+            }, selectedRoot.resource.toString());
             if (revision !== this.modelProfileRevision) return;
 
             this.runtimeBadge.textContent = 'Chat model ready';
