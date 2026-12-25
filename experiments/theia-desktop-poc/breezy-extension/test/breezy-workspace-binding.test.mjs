@@ -7,7 +7,7 @@ test("binds a chat session to its originating workspace", () => {
   BreezyWorkspaceBindings.bind(sessionId, "file:///project-a");
   assert.equal(BreezyWorkspaceBindings.get(sessionId), "file:///project-a");
   assert.doesNotThrow(() => BreezyWorkspaceBindings.bind(sessionId, "file:///project-a"));
-  assert.throws(() => BreezyWorkspaceBindings.bind(sessionId, "file:///project-b"), /different project/);
+  assert.throws(() => BreezyWorkspaceBindings.bind(sessionId, "file:///project-b"), /different workspace/);
   BreezyWorkspaceBindings.clear(sessionId);
   assert.equal(BreezyWorkspaceBindings.get(sessionId), undefined);
 });
