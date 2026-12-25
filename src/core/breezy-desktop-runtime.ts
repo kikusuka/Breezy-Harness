@@ -108,7 +108,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
         if (!existingRun || existingRun.status !== "paused") {
           throw new Error("Only a paused mission can be resumed after a desktop restart.");
         }
-        const binding = journal.snapshot().findLast(event => {
+        const binding = [...journal.snapshot()].reverse().find(event => {
           const payload = event.payload && typeof event.payload === "object" ? event.payload as Record<string, unknown> : {};
           return event.type === "mission.runtime-binding" && payload.runId === input.runId;
         });
