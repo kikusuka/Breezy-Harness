@@ -20,7 +20,9 @@ The bundle step builds the shared Core/Runner runtime into the extension package
 - Core evaluates project-scoped permissions and writes permission decisions to a per-project audit journal under the user's home directory. Audit writes are synchronously flushed before an operation is dispatched.
 - Workspace reads are allowed by the current project policy. Every write requires an explicit one-operation confirmation in the UI. Denied writes are sent to Core and recorded as denied decisions.
 - Runner remains a separate Node process with bounded JSONL messages, restricted environment inheritance, workspace-relative paths, symlink checks, and strict operation limits.
-- The desktop tool bridge currently supports exactly one local file workspace root. Multi-root and remote workspaces are rejected rather than guessed.
+- The desktop tool bridge supports one or more local project folders in a Theia multi-root workspace. Agents can call `breezy_list_projects` to discover roots, then pass the selected `rootUri` to file tools. The backend validates every selected root against the active `.theia-workspace` or `.code-workspace` file before creating a project-scoped Runner.
+- Missions are stored under each selected project's `.breezy/missions.json`; the Missions view lets the user switch project context. Switching projects pauses active work in the previous project before loading the next project's mission state.
+- Remote workspace roots remain unsupported and are rejected explicitly.
 - Developer Mode does not bypass Core permissions or user approval.
 
 ## Known boundaries
