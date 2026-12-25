@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { resolveConfiguredWorkspaceRoot } from "../src/node/workspace-root-resolver.mjs";
 
 test("resolves relative project roots against the workspace file", () => {
@@ -14,7 +15,7 @@ test("resolves relative project roots against the workspace file", () => {
 test("accepts an explicitly configured file URI root", () => {
     const workspaceFile = path.resolve("/work/demo/demo.code-workspace");
     const root = path.resolve("/work/web");
-    const uri = new URL("file://" + root).toString();
+    const uri = pathToFileURL(root).href;
     assert.equal(resolveConfiguredWorkspaceRoot(workspaceFile, root, [{ path: uri }]), root);
 });
 
