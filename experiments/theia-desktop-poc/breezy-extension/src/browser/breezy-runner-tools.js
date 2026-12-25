@@ -9,8 +9,8 @@ class BreezyToolProvider {
  availableRoots(){const roots=this.workspace.tryGetRoots().filter(root=>root.resource.scheme==="file");return this.preferences.get("breezy.workspace.repositoryMode","multiple")==="multiple"?roots:roots.slice(0,1);}
  async invoke(method,raw,context){
   if(context?.cancellationToken?.isCancellationRequested)throw new Error("Breezy tool call was cancelled because its chat request is no longer active.");
-  const args=parse(raw),roots=this.workspace.tryGetRoots();
-  if(!roots.length||roots.some(root=>root.resource.scheme!=="file"))throw new Error("Breezy execution requires one or more local workspace folders. Remote roots are not enabled yet.");
+  const args=parse(raw),allRoots=this.workspace.tryGetRoots(),roots=this.availableRoots();
+  if(!allRoots.length||allRoots.some(root=>root.resource.scheme!=="file"))throw new Error("Breezy execution requires local workspace folders only. Remote roots are not enabled yet.");
   const selectedRoot=typeof args.rootUri==="string" ? roots.find(root=>root.resource.toString()===args.rootUri) : roots.length===1 ? roots[0] : undefined;
   if(!selectedRoot)throw new Error(roots.length>1 ? "Choose a project by passing its exact rootUri from the active workspace." : "The selected project folder is unavailable.");
   const rootUri=selectedRoot.resource.toString();
