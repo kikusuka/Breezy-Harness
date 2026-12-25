@@ -69,6 +69,19 @@ export class BreezyWorkspaceWidget extends Widget {
         });
         this.content.appendChild(openButton);
 
+        const addFolderButton = document.createElement('button');
+        addFolderButton.className = 'breezy-workspace-open';
+        addFolderButton.type = 'button';
+        addFolderButton.textContent = 'Add folder to workspace';
+        addFolderButton.addEventListener('click', async () => {
+            try {
+                await this.commandRegistry.executeCommand('workspace:addFolder');
+            } catch (error) {
+                this.actionStatus.textContent = error instanceof Error ? error.message : 'Could not add a project folder.';
+            }
+        });
+        this.content.appendChild(addFolderButton);
+
         const settingsLabel = document.createElement('div');
         settingsLabel.className = 'breezy-workspace-section-label';
         settingsLabel.textContent = 'WORKSPACE SETTINGS';
@@ -118,7 +131,7 @@ export class BreezyWorkspaceWidget extends Widget {
 
         this.settingsNote = document.createElement('p');
         this.settingsNote.className = 'breezy-workspace-settings-note';
-        this.settingsNote.textContent = 'V1 executes against one local project folder and one mission model at a time. Multi-repository, multi-agent, and adaptive-layout selections are saved preferences, not active execution features yet. Developer Mode never bypasses approvals.';
+        this.settingsNote.textContent = 'Agent access follows the one-or-multiple project setting. Each mission runs against one selected local project folder and one model at a time. Multi-agent execution and adaptive layout are not active yet. Developer Mode never bypasses approvals.';
         this.settings.appendChild(this.settingsNote);
         this.settingsError = document.createElement('p');
         this.settingsError.className = 'breezy-workspace-settings-error';
@@ -194,7 +207,7 @@ export class BreezyWorkspaceWidget extends Widget {
         const mode = this.preferenceService.get('breezy.mode', 'standard');
         this.modeSelect.select.value = mode;
         this.advancedSettings.hidden = mode !== 'developer';
-        this.repositorySelect.select.value = this.preferenceService.get('breezy.workspace.repositoryMode', 'single');
+        this.repositorySelect.select.value = this.preferenceService.get('breezy.workspace.repositoryMode', 'multiple');
         this.agentsSelect.select.value = this.preferenceService.get('breezy.workspace.agentsPerProject', 'multiple');
         this.contextSelect.select.value = this.preferenceService.get('breezy.workspace.agentContext', 'isolated');
         this.layoutCheckbox.checked = this.preferenceService.get('breezy.workspace.adaptiveLayout', true);

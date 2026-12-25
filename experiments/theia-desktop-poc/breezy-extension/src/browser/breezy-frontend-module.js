@@ -18,7 +18,7 @@ import { BreezyHomeWidget } from './breezy-home-widget.js';
 import { BreezyHomeContribution } from './breezy-home-contribution.js';
 import { BreezyAgentsWidget } from './breezy-agents-widget.js';
 import { BreezyAgentsContribution } from './breezy-agents-contribution.js';
-import { BreezyListFilesTool, BreezyReadFileTool, BreezyWriteFileTool } from './breezy-runner-tools.js';
+import { BreezyListProjectsTool, BreezyListFilesTool, BreezyReadFileTool, BreezyWriteFileTool } from './breezy-runner-tools.js';
 import { BreezyRunnerClient, BreezyRunnerService, breezyRunnerPath } from '../common/breezy-runner-protocol.js';
 import { breezyPreferenceSchema } from './breezy-preferences.js';
 import './style/breezy-workspace.css';
@@ -39,6 +39,7 @@ export default new ContainerModule(bind => {
         .inSingletonScope();
     bind(BreezyRunnerService).toService(BreezyRunnerClient);
 
+    bindToolProvider(BreezyListProjectsTool, bind);
     bindToolProvider(BreezyListFilesTool, bind);
     bindToolProvider(BreezyReadFileTool, bind);
     bindToolProvider(BreezyWriteFileTool, bind);

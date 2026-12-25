@@ -3,16 +3,18 @@ import { ChatService } from '@theia/ai-chat/lib/common';
 import { injectable, inject } from '@theia/core/shared/inversify';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
-import { BreezyWorkspaceBindings } from './breezy-workspace-binding.js';
+import { PreferenceService } from '@theia/core/lib/common/preferences';
+import { BreezyWorkspaceBindings, getWorkspaceIdentity } from './breezy-workspace-binding.js';
 
 export const BREEZY_AGENT_PROMPT = Object.freeze({
     id: 'breezy-agent-system',
     template: `You are Breezy, the developer's collaborative AI assistant inside Breezy Harness.
 Work with the developer, explain your reasoning clearly, and be honest about uncertainty.
-Use Breezy's workspace tools to inspect project files. File writes require explicit, one-operation
-user approval. Never claim an operation succeeded unless the tool result confirms it. Do not invent
-tool results or execution progress. Stay within the active workspace and never suggest bypassing
-Breezy's permission-controlled Core and Runner boundary.`
+Use breezy_list_projects to discover local project roots when multiple projects are open. Pass the exact
+rootUri to file tools; never guess a project path. File writes require explicit, one-operation user
+approval. Never claim an operation succeeded unless the tool result confirms it. Do not invent tool
+results or execution progress. Stay within the active workspace and never suggest bypassing Breezy's
+permission-controlled Core and Runner boundary.`
 });
 
 function classifyTask(text) {
@@ -55,21 +57,20 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
     defaultLanguageModelPurpose = 'chat';
     systemPromptId = BREEZY_AGENT_PROMPT.id;
     prompts = [{ id: BREEZY_AGENT_PROMPT.id, defaultVariant: BREEZY_AGENT_PROMPT, variants: [] }];
-    functions = ['breezy_list_files', 'breezy_read_file', 'breezy_write_file'];
+    functions = ['breezy_list_projects', 'breezy_list_files', 'breezy_read_file', 'breezy_write_file'];
 
-    constructor(runnerClient, workspaceService, chatService) {
+    constructor(runnerClient, workspaceService, chatService, preferenceService) {
         super();
         this.runnerClient = runnerClient;
         this.workspaceService = workspaceService;
         this.chatService = chatService;
+        this.preferenceService = preferenceService;
         this.activeRequests = new Map();
         this.sessionListener = this.chatService.onSessionEvent(event => {
             if (event.type === 'deleted') BreezyWorkspaceBindings.clear(event.sessionId);
         });
         this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => {
-            const roots = this.workspaceService.tryGetRoots();
-            const activeWorkspaceUri = roots.length === 1 && roots[0].resource.scheme === 'file'
-                ? roots[0].resource.toString() : undefined;
+            const activeWorkspaceUri = getWorkspaceIdentity(this.workspaceService);
             for (const [requestId, request] of this.activeRequests) {
                 if (request.workspaceUri !== activeWorkspaceUri) {
                     void this.chatService.cancelRequest(request.sessionId, requestId).catch(() => undefined);
@@ -94,21 +95,32 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
                     ? { maxOutputTokens: languageModel.maxOutputTokens } : {})
             };
             const roots = this.workspaceService.tryGetRoots();
-            if (roots.length !== 1 || roots[0].resource.scheme !== 'file') {
-                throw new Error('Open one local project folder before using the project-scoped adaptive profile.');
+            const localRoots = roots.filter(root => root.resource.scheme === 'file');
+            if (!localRoots.length || localRoots.length !== roots.length) {
+                throw new Error('Open one or more local project folders. Remote roots are not supported by Breezy Runner.');
             }
-            const currentWorkspaceUri = roots[0].resource.toString();
-            const boundWorkspaceUri = BreezyWorkspaceBindings.get(context.model.id);
+            const currentWorkspaceUri = getWorkspaceIdentity(this.workspaceService);
+            if (!currentWorkspaceUri) throw new Error('The active workspace identity is unavailable.');
+            let boundWorkspaceUri = BreezyWorkspaceBindings.get(context.model.id);
             if (boundWorkspaceUri && boundWorkspaceUri !== currentWorkspaceUri) {
-                throw new Error('This chat session belongs to a different project. Switch back to that workspace or start a new chat.');
+                const workspaceStat = this.workspaceService.workspace;
+                const wasBoundFolder = localRoots.some(root => root.resource.toString() === boundWorkspaceUri);
+                if (workspaceStat?.isFile && wasBoundFolder) {
+                    BreezyWorkspaceBindings.rebindWorkspace(context.model.id, boundWorkspaceUri, currentWorkspaceUri);
+                    boundWorkspaceUri = currentWorkspaceUri;
+                } else {
+                    throw new Error('This chat session belongs to a different workspace. Switch back to its original workspace or start a new chat.');
+                }
             }
             const workspaceUri = boundWorkspaceUri || currentWorkspaceUri;
             BreezyWorkspaceBindings.bind(context.model.id, workspaceUri);
+            const preferredProjectUri = BreezyWorkspaceBindings.getProject(context.model.id);
+            const allowedRoots = this.preferenceService.get('breezy.workspace.repositoryMode', 'multiple') === 'multiple' ? localRoots : localRoots.slice(0, 1);
+            const profileRoot = allowedRoots.find(root => root.resource.toString() === preferredProjectUri) || allowedRoots[0];
+            BreezyWorkspaceBindings.setProject(context.model.id, profileRoot.resource.toString());
             const requestId = context.request.id;
             this.activeRequests.set(requestId, { sessionId: context.model.id, workspaceUri });
-            const currentRoots = this.workspaceService.tryGetRoots();
-            const recheckedWorkspaceUri = currentRoots.length === 1 && currentRoots[0].resource.scheme === 'file'
-                ? currentRoots[0].resource.toString() : undefined;
+            const recheckedWorkspaceUri = getWorkspaceIdentity(this.workspaceService);
             if (recheckedWorkspaceUri !== workspaceUri) {
                 this.activeRequests.delete(requestId);
                 void this.chatService.cancelRequest(context.model.id, requestId).catch(() => undefined);
@@ -126,13 +138,11 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
                 taskKind: classifyTask(requestText),
                 complexity: classifyComplexity(requestText),
                 requestedToolUse: true
-            }, workspaceUri);
+            }, profileRoot.resource.toString());
             return { ...base, text: `${base.text}\n\n${formatAdaptation(adaptation)}` };
         } catch (error) {
             const boundWorkspaceUri = BreezyWorkspaceBindings.get(context.model.id);
-            const currentRoots = this.workspaceService.tryGetRoots();
-            const currentWorkspaceUri = currentRoots.length === 1 && currentRoots[0].resource.scheme === 'file'
-                ? currentRoots[0].resource.toString() : undefined;
+            const currentWorkspaceUri = getWorkspaceIdentity(this.workspaceService);
             if (boundWorkspaceUri && boundWorkspaceUri !== currentWorkspaceUri) {
                 void this.chatService.cancelRequest(context.model.id, context.request.id).catch(() => undefined);
                 throw error;
@@ -148,4 +158,5 @@ export class BreezyChatAgent extends AbstractStreamParsingChatAgent {
 inject(BreezyRunnerClient)(BreezyChatAgent, undefined, 0);
 inject(WorkspaceService)(BreezyChatAgent, undefined, 1);
 inject(ChatService)(BreezyChatAgent, undefined, 2);
+inject(PreferenceService)(BreezyChatAgent, undefined, 3);
 injectable()(BreezyChatAgent);

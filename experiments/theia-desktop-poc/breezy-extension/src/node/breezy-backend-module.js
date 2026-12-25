@@ -10,7 +10,9 @@ import { createBreezyDesktopRuntime } from "./breezy-desktop-runtime.js";
 import { createRequire } from "node:module";
 import { resolveRunnerEntryPath } from "./runner-entry-path.mjs";
 import path from "node:path";
-import { lstat } from "node:fs/promises";
+import { lstat, readFile } from "node:fs/promises";
+import * as jsoncparser from "jsonc-parser";
+import { resolveConfiguredWorkspaceRoot } from "./workspace-root-resolver.mjs";
 
 class BreezyRunnerServiceImpl {
     constructor(workspaceServer, languageModelRegistry) {
@@ -26,17 +28,32 @@ class BreezyRunnerServiceImpl {
         }
         const activeUri = uriString ? new URI(uriString) : undefined;
         const requestedUri = new URI(expectedWorkspaceUri);
-        if (!activeUri || activeUri.toString() !== requestedUri.toString()) {
-            if (!allowInactive || !this.trustedWorkspaceUris.has(requestedUri.toString())) {
-                throw new Error("The active workspace changed while this Breezy operation was pending. Retry from the originating project.");
-            }
-        } else {
-            this.trustedWorkspaceUris.add(activeUri.toString());
-        }
-        if (requestedUri.scheme !== "file") throw new Error("Remote workspaces are not enabled for Breezy Runner yet.");
+        if (!activeUri) throw new Error("No active Theia workspace is available for this Breezy operation.");
+        if (requestedUri.scheme !== "file") throw new Error("Remote project folders are not enabled for Breezy Runner yet.");
         const root = requestedUri.path.fsPath();
+        const isActiveWorkspace = activeUri.scheme === "file" && path.resolve(activeUri.path.fsPath()) === path.resolve(root);
+        if (!isActiveWorkspace && !(allowInactive && this.trustedWorkspaceUris.has(requestedUri.toString()))) {
+            if (activeUri.scheme !== "file") {
+                throw new Error("The active workspace is not a local workspace. Breezy Runner requires a local project folder.");
+            }
+            const activePath = activeUri.path.fsPath();
+            const activeStat = await lstat(activePath);
+            if (!activeStat.isFile()) {
+                throw new Error("The requested project is not the active workspace folder.");
+            }
+            const source = await readFile(activePath, "utf8");
+            const parseErrors = [];
+            const workspaceData = jsoncparser.parse(jsoncparser.stripComments(source), parseErrors, { allowTrailingComma: true });
+            if (parseErrors.length || !workspaceData || !Array.isArray(workspaceData.folders)) {
+                throw new Error("The active multi-root workspace file is invalid; no project root was trusted.");
+            }
+            resolveConfiguredWorkspaceRoot(activePath, root, workspaceData.folders);
+            this.trustedWorkspaceUris.add(requestedUri.toString());
+        } else {
+            this.trustedWorkspaceUris.add(requestedUri.toString());
+        }
         if (!(await lstat(root)).isDirectory()) {
-            throw new Error("Breezy Runner currently requires one local folder, not a multi-root workspace file.");
+            throw new Error("The selected Breezy project folder is no longer available.");
         }
         return root;
     }

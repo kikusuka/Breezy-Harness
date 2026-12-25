@@ -3,9 +3,9 @@
 .breezy-missions-content h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.03em; }
 .breezy-missions-intro { margin: 0; max-width: 60ch; color: var(--theia-descriptionForeground); font-size: 13px; line-height: 1.6; }
 .breezy-missions-form { display: flex; gap: 8px; flex-wrap: wrap; }
-.breezy-missions-form input { flex: 1 1 260px; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 7px 10px; border: 1px solid var(--theia-dropdown-border); border-radius: 8px; color: var(--theia-input-foreground); background: var(--theia-input-background); }
+.breezy-missions-form input, .breezy-missions-project-select { flex: 1 1 260px; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 7px 10px; border: 1px solid var(--theia-dropdown-border); border-radius: 8px; color: var(--theia-input-foreground); background: var(--theia-input-background); }
 .breezy-missions-form button { min-height: 36px; padding: 7px 14px; border: 1px solid var(--theia-button-background); border-radius: 8px; color: var(--theia-button-foreground); background: var(--theia-button-background); font-weight: 650; cursor: pointer; }
-.breezy-missions-form input:focus-visible, .breezy-missions-form button:focus-visible, .breezy-mission-row input:focus-visible { outline: 2px solid var(--theia-focusBorder); outline-offset: 2px; }
+.breezy-missions-form input:focus-visible, .breezy-missions-project-select:focus-visible, .breezy-missions-form button:focus-visible, .breezy-mission-row input:focus-visible { outline: 2px solid var(--theia-focusBorder); outline-offset: 2px; }
 .breezy-missions-status { margin: 0; color: var(--theia-descriptionForeground); font-size: 12px; }
 .breezy-missions-list { display: flex; flex-direction: column; gap: 6px; }
 .breezy-mission-row { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border: 1px solid var(--theia-panel-border); border-radius: 9px; background: var(--theia-sideBar-background); overflow-wrap: anywhere; }
@@ -41,3 +41,5 @@
 .breezy-mission-transcript-message { display: flex; flex-direction: column; gap: 3px; margin: 8px 0 0; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .breezy-mission-transcript-message strong { color: var(--theia-descriptionForeground); text-transform: capitalize; }
 .breezy-mission-transcript-message span { color: var(--theia-ui-font-color1); }
+
+.breezy-missions-project-select { flex: 1 1 180px; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 7px 10px; border: 1px solid var(--theia-dropdown-border); border-radius: 8px; color: var(--theia-dropdown-foreground); background: var(--theia-dropdown-background); }

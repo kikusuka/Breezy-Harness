@@ -4,8 +4,9 @@ import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { ChatAgentLocation, ChatService } from '@theia/ai-chat/lib/common';
 import { LanguageModelRegistry } from '@theia/ai-core/lib/common';
+import { PreferenceService } from '@theia/core/lib/common/preferences';
 import { BreezyRunnerClient } from '../common/breezy-runner-protocol.js';
-import { BreezyWorkspaceBindings } from './breezy-workspace-binding.js';
+import { BreezyWorkspaceBindings, getWorkspaceIdentity } from './breezy-workspace-binding.js';
 import { parseMissions, serializeMissions, MAX_MISSIONS } from './mission-store.js';
 
 const STORE_NAME = 'missions.json';
@@ -21,13 +22,14 @@ function classifyMissionTask(text) {
 export class BreezyMissionsWidget extends Widget {
     static ID = 'breezy.missions';
 
-    constructor(workspaceService, fileService, chatService, runnerClient, languageModelRegistry) {
+    constructor(workspaceService, fileService, chatService, runnerClient, languageModelRegistry, preferenceService) {
         super();
         this.workspaceService = workspaceService;
         this.fileService = fileService;
         this.chatService = chatService;
         this.runnerClient = runnerClient;
         this.languageModelRegistry = languageModelRegistry;
+        this.preferenceService = preferenceService;
         this.items = [];
         this.runSnapshots = new Map();
         this.runDetails = new Map();
@@ -68,7 +70,13 @@ export class BreezyMissionsWidget extends Widget {
         this.submit = document.createElement('button');
         this.submit.type = 'submit';
         this.submit.textContent = 'Add mission';
-        this.form.append(this.input, this.submit);
+        this.projectSelect = document.createElement('select');
+        this.projectSelect.className = 'breezy-missions-project-select';
+        this.projectSelect.setAttribute('aria-label', 'Project for this mission');
+        this.projectSelect.addEventListener('change', () => {
+            void this.selectProject(this.projectSelect.value || undefined);
+        });
+        this.form.append(this.projectSelect, this.input, this.submit);
         this.form.addEventListener('submit', event => {
             event.preventDefault();
             void this.addMission();
@@ -92,6 +100,10 @@ export class BreezyMissionsWidget extends Widget {
 
         this.workspaceListener = this.workspaceService.onWorkspaceChanged(() => { void this.handleWorkspaceChange(); });
         this.disposed.connect(() => this.workspaceListener.dispose());
+        this.preferenceListener = this.preferenceService.onPreferenceChanged(event => {
+            if (event.preferenceName === 'breezy.workspace.repositoryMode') void this.applyRepositoryModeChange();
+        });
+        this.disposed.connect(() => this.preferenceListener.dispose());
         this.approvalPoll = setInterval(() => { void this.refreshApprovals(); }, 1500);
         this.disposed.connect(() => clearInterval(this.approvalPoll));
         void this.load();
@@ -122,20 +134,59 @@ export class BreezyMissionsWidget extends Widget {
         }
     }
 
+    async applyRepositoryModeChange() {
+        this.refreshProjectOptions();
+        await this.selectProject(this.selectedProjectUri);
+    }
+
+    async selectProject(nextWorkspaceUri) {
+        const previousWorkspaceUri = this.currentWorkspaceUri;
+        if (previousWorkspaceUri && previousWorkspaceUri !== nextWorkspaceUri) {
+            for (const item of this.items) {
+                const snapshot = item.runId ? this.runSnapshots.get(item.runId) : undefined;
+                if (snapshot?.status === 'running' || snapshot?.status === 'waiting') {
+                    await this.pauseMissionForWorkspaceChange(item, previousWorkspaceUri);
+                }
+            }
+        }
+        this.selectedProjectUri = nextWorkspaceUri;
+        await this.load();
+    }
+
+    refreshProjectOptions() {
+        const localRoots = this.workspaceService.tryGetRoots().filter(root => root.resource.scheme === 'file');
+        const roots = this.preferenceService.get('breezy.workspace.repositoryMode', 'multiple') === 'multiple' ? localRoots : localRoots.slice(0, 1);
+        const previous = this.selectedProjectUri || this.projectSelect.value;
+        this.projectSelect.replaceChildren();
+        for (const root of roots) {
+            const option = document.createElement('option');
+            option.value = root.resource.toString();
+            option.textContent = root.name || root.resource.path.base;
+            option.title = root.resource.toString();
+            this.projectSelect.appendChild(option);
+        }
+        const selected = roots.find(root => root.resource.toString() === previous) || roots[0];
+        this.selectedProjectUri = selected?.resource.toString();
+        this.projectSelect.value = this.selectedProjectUri || '';
+        this.projectSelect.hidden = roots.length < 2;
+        return roots;
+    }
+
     getWorkspaceUri() {
-        const roots = this.workspaceService.tryGetRoots();
-        return roots.length === 1 && roots[0].resource.scheme === 'file'
-            ? roots[0].resource.toString() : undefined;
+        const roots = this.workspaceService.tryGetRoots().filter(root => root.resource.scheme === 'file');
+        const selected = roots.find(root => root.resource.toString() === this.selectedProjectUri) || roots[0];
+        return selected?.resource.toString();
     }
 
     getStoreUri() {
-        const roots = this.workspaceService.tryGetRoots();
-        if (roots.length !== 1 || roots[0].resource.scheme !== 'file') return undefined;
-        return roots[0].resource.resolve('.breezy').resolve(STORE_NAME);
+        const root = this.workspaceService.tryGetRoots().find(item => item.resource.toString() === this.getWorkspaceUri());
+        if (!root || root.resource.scheme !== 'file') return undefined;
+        return root.resource.resolve('.breezy').resolve(STORE_NAME);
     }
 
     async load() {
         const revision = ++this.loadRevision;
+        this.refreshProjectOptions();
         const uri = this.getStoreUri();
         const workspaceUri = this.getWorkspaceUri();
         const previousWorkspaceUri = this.currentWorkspaceUri;
@@ -157,7 +208,7 @@ export class BreezyMissionsWidget extends Widget {
             this.renderApprovals();
             this.renderRecoveryActions();
             this.status.textContent = this.workspaceService.tryGetRoots().length
-                ? 'Open one local project folder to use its mission list.'
+                ? 'Select a local project folder to use its mission list.'
                 : 'Open a local project folder to create project missions.';
             this.render();
             return;
@@ -201,7 +252,7 @@ export class BreezyMissionsWidget extends Widget {
     }
 
     async persist(uri, snapshot) {
-        if (!uri) throw new Error('Open exactly one local project folder before saving missions.');
+        if (!uri) throw new Error('Select a local project folder before saving missions.');
         const folder = uri.parent;
         if (!await this.fileService.exists(folder)) await this.fileService.createFolder(folder);
         await this.fileService.write(uri, serializeMissions(snapshot));
@@ -224,7 +275,7 @@ export class BreezyMissionsWidget extends Widget {
         const workspaceUri = this.getWorkspaceUri();
         if (!title) return;
         if (!workspaceUri) {
-            this.status.textContent = 'Open one local project folder before adding a mission.';
+            this.status.textContent = 'Select a local project folder before adding a mission.';
             return;
         }
         if (this.items.length >= MAX_MISSIONS) {
@@ -268,7 +319,7 @@ export class BreezyMissionsWidget extends Widget {
         const workspaceUri = this.getWorkspaceUri();
         if (!item || this.busyIds.has(itemId)) return;
         if (!workspaceUri) {
-            this.status.textContent = 'Open one local project folder before running a mission.';
+            this.status.textContent = 'Select a local project folder before running a mission.';
             return;
         }
         if (!this.runtimeAvailable) {
@@ -281,7 +332,8 @@ export class BreezyMissionsWidget extends Widget {
         try {
             const session = item.sessionId ? await this.chatService.getOrRestoreSession(item.sessionId) : undefined;
             const activeSession = session || this.chatService.createSession(ChatAgentLocation.Panel, { focus: true });
-            BreezyWorkspaceBindings.bind(activeSession.id, workspaceUri);
+            BreezyWorkspaceBindings.bind(activeSession.id, getWorkspaceIdentity(this.workspaceService));
+            BreezyWorkspaceBindings.setProject(activeSession.id, workspaceUri);
             const modelOverride = activeSession.model.settings?.commonSettings?.modelId;
             const selectedModel = modelOverride
                 ? await this.languageModelRegistry.getLanguageModel(modelOverride)
@@ -470,7 +522,8 @@ export class BreezyMissionsWidget extends Widget {
             if (!model || model.id !== item.modelId || model.status?.status !== 'ready') {
                 throw new Error('The original selected model is unavailable or not ready. No substitute was selected.');
             }
-            BreezyWorkspaceBindings.bind(session.id, workspaceUri);
+            BreezyWorkspaceBindings.bind(session.id, getWorkspaceIdentity(this.workspaceService));
+            BreezyWorkspaceBindings.setProject(session.id, workspaceUri);
             this.chatService.setActiveSession(session.id, { focus: true });
             await this.runnerClient.resumeMissionAfterRestart({
                 runId: item.runId, missionId: item.id, title: item.title,
@@ -637,4 +690,5 @@ inject(FileService)(BreezyMissionsWidget, undefined, 1);
 inject(ChatService)(BreezyMissionsWidget, undefined, 2);
 inject(BreezyRunnerClient)(BreezyMissionsWidget, undefined, 3);
 inject(LanguageModelRegistry)(BreezyMissionsWidget, undefined, 4);
+inject(PreferenceService)(BreezyMissionsWidget, undefined, 5);
 injectable()(BreezyMissionsWidget);

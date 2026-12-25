@@ -38,3 +38,6 @@
 .breezy-agents-model-refresh { min-height: 25px; padding: 3px 8px; border: 1px solid var(--theia-panel-border); border-radius: 6px; color: var(--theia-ui-font-color1); background: var(--theia-sideBar-background); font-size: 10px; cursor: pointer; }
 .breezy-agents-model-refresh:hover, .breezy-agents-controls button:hover { border-color: var(--theia-focusBorder); }
 .breezy-agents-model-refresh:focus-visible { outline: 2px solid var(--theia-focusBorder); outline-offset: 2px; }
+
+.breezy-agents-project-select { max-width: 220px; min-width: 0; margin-left: auto; padding: 5px 8px; border: 1px solid var(--theia-dropdown-border); border-radius: 7px; color: var(--theia-dropdown-foreground); background: var(--theia-dropdown-background); }
+.breezy-agents-project-select:focus-visible { outline: 2px solid var(--theia-focusBorder); outline-offset: 2px; }
