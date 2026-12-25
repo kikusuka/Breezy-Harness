@@ -31,7 +31,7 @@ class BreezyRunnerServiceImpl {
         if (!activeUri) throw new Error("No active Theia workspace is available for this Breezy operation.");
         if (requestedUri.scheme !== "file") throw new Error("Remote project folders are not enabled for Breezy Runner yet.");
         const root = requestedUri.path.fsPath();
-        const isActiveWorkspace = activeUri.toString() === requestedUri.toString();
+        const isActiveWorkspace = activeUri.scheme === "file" && path.resolve(activeUri.path.fsPath()) === path.resolve(root);
         if (!isActiveWorkspace && !(allowInactive && this.trustedWorkspaceUris.has(requestedUri.toString()))) {
             if (activeUri.scheme !== "file") {
                 throw new Error("The active workspace is not a local workspace. Breezy Runner requires a local project folder.");
