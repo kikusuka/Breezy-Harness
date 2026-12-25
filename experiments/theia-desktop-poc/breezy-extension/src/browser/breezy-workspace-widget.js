@@ -131,7 +131,7 @@ export class BreezyWorkspaceWidget extends Widget {
 
         this.settingsNote = document.createElement('p');
         this.settingsNote.className = 'breezy-workspace-settings-note';
-        this.settingsNote.textContent = 'Breezy tools can target any local folder in this multi-root workspace. Each mission runs against one selected project folder and one model at a time. Multi-agent execution and adaptive layout are not active yet. Developer Mode never bypasses approvals.';
+        this.settingsNote.textContent = 'Agent access follows the one-or-multiple project setting. Each mission runs against one selected local project folder and one model at a time. Multi-agent execution and adaptive layout are not active yet. Developer Mode never bypasses approvals.';
         this.settings.appendChild(this.settingsNote);
         this.settingsError = document.createElement('p');
         this.settingsError.className = 'breezy-workspace-settings-error';
