@@ -27,3 +27,14 @@
 .breezy-agents-status { min-height: 16px; margin: 0; color: var(--theia-descriptionForeground); font-size: 11px; }
 @media (max-width: 900px) { .breezy-agents-layout { grid-template-columns: minmax(0, 1fr); } .breezy-agents-roster { min-height: 130px; } .breezy-agents-empty { margin-top: 12px; } .breezy-agents-prompt { min-height: 150px; } }
 @media (prefers-reduced-motion: reduce) { .breezy-agents-widget * { scroll-behavior: auto !important; } }
+
+.breezy-agents-model-profile { display: flex; flex-direction: column; gap: 6px; padding: 11px 12px; border: 1px solid var(--theia-panel-border); border-radius: 9px; background: var(--theia-editor-background); }
+.breezy-agents-model-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.breezy-agents-model-header h3 { margin: 0; color: var(--theia-descriptionForeground); font-size: 9px; font-weight: 750; letter-spacing: .13em; }
+.breezy-agents-model-state { padding: 3px 7px; border: 1px solid var(--theia-panel-border); border-radius: 999px; color: var(--theia-descriptionForeground); font-size: 10px; }
+.breezy-agents-model-name { overflow-wrap: anywhere; font-size: 13px; font-weight: 680; }
+.breezy-agents-model-strategy { margin: 0; color: var(--theia-ui-font-color1); font-size: 11px; font-weight: 600; line-height: 1.5; }
+.breezy-agents-model-details { margin: 0; color: var(--theia-descriptionForeground); font-size: 10px; line-height: 1.5; }
+.breezy-agents-model-refresh { min-height: 25px; padding: 3px 8px; border: 1px solid var(--theia-panel-border); border-radius: 6px; color: var(--theia-ui-font-color1); background: var(--theia-sideBar-background); font-size: 10px; cursor: pointer; }
+.breezy-agents-model-refresh:hover, .breezy-agents-controls button:hover { border-color: var(--theia-focusBorder); }
+.breezy-agents-model-refresh:focus-visible { outline: 2px solid var(--theia-focusBorder); outline-offset: 2px; }

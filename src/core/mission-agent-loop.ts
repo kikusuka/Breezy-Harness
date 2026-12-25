@@ -32,6 +32,8 @@ export interface MissionVerifier {
 }
 export interface MissionExecutionOptions {
   readonly journal: RunEventJournal;
+  /** Optional shared coordinator lets multiple model-bound loops share one durable run registry. */
+  readonly coordinator?: DurableRunCoordinator;
   readonly model: MissionModel;
   readonly tools: MissionToolExecutor;
   readonly verifier: MissionVerifier;
@@ -54,6 +56,7 @@ interface ActiveMission {
   redirect?: string;
   userInput?: string;
   toolCalls: number;
+  readonly seenToolCallIds: Set<string>;
 }
 function text(value: unknown, max: number, label: string): string {
   if (typeof value !== "string" || !value.trim()) throw new Error(`${label} must be a non-empty string.`);
@@ -67,6 +70,7 @@ function assertActive(signal: AbortSignal): void {
 /** Bounded model/tool/verification loop. Every tool call is delegated to the permission-enforcing executor. */
 export class MissionAgentLoop {
   private readonly coordinator: DurableRunCoordinator;
+  private readonly ownsCoordinator: boolean;
   private readonly journal: RunEventJournal;
   private readonly model: MissionModel;
   private readonly tools: MissionToolExecutor;
@@ -79,7 +83,8 @@ export class MissionAgentLoop {
 
   constructor(options: MissionExecutionOptions) {
     this.journal = options.journal;
-    this.coordinator = createDurableRunCoordinator(options.journal);
+    this.coordinator = options.coordinator ?? createDurableRunCoordinator(options.journal);
+    this.ownsCoordinator = options.coordinator === undefined;
     this.model = options.model;
     this.tools = options.tools;
     this.verifier = options.verifier;
@@ -95,6 +100,22 @@ export class MissionAgentLoop {
   list(): readonly RunSnapshot[] { return this.coordinator.list(); }
   get(runId: string): RunSnapshot | undefined { return this.coordinator.get(runId); }
 
+  /** Tool intents without a durable result are uncertain side effects; callers must reconcile them, never replay them. */
+  listUnresolvedToolDispatches(): readonly { runId: string; callId: string; tool: string }[] {
+    const pending = new Map<string, { runId: string; callId: string; tool: string }>();
+    for (const event of this.journal.snapshot()) {
+      const payload = event.payload as { runId?: unknown; callId?: unknown; tool?: unknown } | null;
+      if (!payload || typeof payload.runId !== "string" || typeof payload.callId !== "string") continue;
+      const key = `${payload.runId}:${payload.callId}`;
+      if (event.type === "mission.tool-dispatch-started" && typeof payload.tool === "string") {
+        pending.set(key, { runId: payload.runId, callId: payload.callId, tool: payload.tool });
+      } else if (event.type === "mission.tool-result" || event.type === "mission.tool-dispatch-reconciled") {
+        pending.delete(key);
+      }
+    }
+    return Object.freeze([...pending.values()]);
+  }
+
   async start(mission: MissionDefinition): Promise<MissionExecutionHandle> {
     const normalized = Object.freeze({
       id: text(mission.id, 128, "Mission ID"),
@@ -108,10 +129,11 @@ export class MissionAgentLoop {
     }
     await this.coordinator.create(runId, { configRevision: mission.configRevision ?? 0 });
     await this.append("mission.created", { runId, mission: normalized });
+    await this.append("mission.message", { runId, message: { role: "user", content: normalized.objective } });
     const active: ActiveMission = {
       mission: normalized, controller: new AbortController(),
       history: [{ role: "user", content: normalized.objective }],
-      paused: false, toolCalls: 0, completion: Promise.resolve(this.coordinator.get(runId)!),
+      paused: false, toolCalls: 0, seenToolCallIds: new Set(), completion: Promise.resolve(this.coordinator.get(runId)!),
     };
     this.active.set(runId, active);
     active.completion = this.execute(runId, active);
@@ -120,19 +142,41 @@ export class MissionAgentLoop {
 
   async pause(runId: string): Promise<void> {
     const active = this.requireActive(runId);
-    if (this.coordinator.get(runId)?.status !== "running") throw new Error("Only a running mission can be paused.");
+    const current = this.coordinator.get(runId);
+    if (!current || (current.status !== "running" && current.status !== "waiting")) {
+      throw new Error("Only a running or waiting mission can be paused.");
+    }
     active.paused = true;
-    await this.append("mission.pause-requested", { runId });
+    await this.append("mission.pause-requested", { runId, previousStatus: current.status });
+    if (current.status === "waiting") await this.coordinator.transition(runId, "paused");
   }
 
   async resume(runId: string, input?: string): Promise<void> {
     const active = this.requireActive(runId);
     if (input !== undefined) active.userInput = text(input, this.maxMessageChars, "Mission input");
-    active.paused = false;
     const wake = active.resumeWaiter;
+    await this.append("mission.resumed", { runId, hasInput: input !== undefined });
+    active.paused = false;
     active.resumeWaiter = undefined;
     wake?.();
-    await this.append("mission.resumed", { runId, hasInput: input !== undefined });
+  }
+
+  /** Complete a verified mission only after an explicit user review action. */
+  async review(runId: string, summary = "User reviewed the verified mission result."): Promise<RunSnapshot> {
+    const current = this.coordinator.get(runId);
+    if (!current || current.status !== "verifying") {
+      throw new Error("Only a mission awaiting review can be marked complete.");
+    }
+    const at = new Date().toISOString();
+    const evidence: RunEvidence = {
+      id: this.createId(),
+      kind: "review",
+      summary: text(summary, 2_000, "Review summary"),
+      recordedAt: at,
+    };
+    const completed = await this.coordinator.transition(runId, "completed", { at, evidence: [evidence] });
+    await this.append("mission.user-reviewed", { runId, evidence });
+    return completed;
   }
 
   async redirect(runId: string, instruction: string): Promise<void> {
@@ -156,7 +200,7 @@ export class MissionAgentLoop {
       active.resumeWaiter?.();
     }
     await Promise.allSettled([...this.active.values()].map(item => item.completion));
-    await this.coordinator.close();
+    if (this.ownsCoordinator) await this.coordinator.close();
   }
 
   private async execute(runId: string, active: ActiveMission): Promise<RunSnapshot> {
@@ -168,8 +212,15 @@ export class MissionAgentLoop {
         assertActive(active.controller.signal);
         const redirect = active.redirect; active.redirect = undefined;
         const userInput = active.userInput; active.userInput = undefined;
-        if (redirect) active.history.push({ role: "user", content: `Developer redirect: ${redirect}` });
-        if (userInput) active.history.push({ role: "user", content: userInput });
+        if (redirect) {
+          const content = `Developer redirect: ${redirect}`;
+          active.history.push({ role: "user", content });
+          await this.append("mission.message", { runId, message: { role: "user", content } });
+        }
+        if (userInput) {
+          active.history.push({ role: "user", content: userInput });
+          await this.append("mission.message", { runId, message: { role: "user", content: userInput } });
+        }
         const response = await this.model.next({
           mission: active.mission, history: Object.freeze([...active.history]),
           ...(redirect ? { redirect } : {}), signal: active.controller.signal,
@@ -181,6 +232,7 @@ export class MissionAgentLoop {
         if (response.kind === "needs_input") {
           const question = text(response.question, this.maxMessageChars, "Model question");
           active.history.push({ role: "assistant", content: question });
+          await this.append("mission.message", { runId, message: { role: "assistant", content: question } });
           await this.coordinator.transition(runId, "waiting");
           await this.append("mission.waiting-for-input", { runId, question });
           active.paused = true;
@@ -192,33 +244,51 @@ export class MissionAgentLoop {
         if (response.kind === "final") {
           const summary = text(response.summary, this.maxMessageChars, "Mission summary");
           active.history.push({ role: "assistant", content: summary });
-          await this.coordinator.transition(runId, "verifying");
+          await this.append("mission.message", { runId, message: { role: "assistant", content: summary } });
           const evidence = await this.verifier.verify({
             mission: active.mission, summary, history: Object.freeze([...active.history]),
             signal: active.controller.signal,
           });
           assertActive(active.controller.signal);
           if (!Array.isArray(evidence) || evidence.length === 0) throw new Error("Independent verification produced no evidence.");
-          const completed = await this.coordinator.transition(runId, "completed", { evidence });
-          await this.append("mission.completed", { runId, summary, evidence });
-          return completed;
+          const verifying = await this.coordinator.transition(runId, "verifying", { evidence });
+          await this.append("mission.awaiting-review", { runId, summary, evidence });
+          return verifying;
         }
         if (response.kind !== "tool_calls" || !Array.isArray(response.calls) || response.calls.length === 0) {
           throw new Error("The model returned an invalid mission turn.");
         }
         if (response.calls.length + active.toolCalls > this.maxToolCalls) throw new Error(`Mission exceeded the ${this.maxToolCalls}-tool-call limit.`);
-        active.history.push({ role: "assistant", content: JSON.stringify(response.calls) });
+        const toolCallSummary = JSON.stringify(response.calls);
+        active.history.push({ role: "assistant", content: toolCallSummary });
+        await this.append("mission.message", { runId, message: { role: "assistant", content: toolCallSummary } });
         for (const call of response.calls) {
           await this.checkpoint(runId, active);
           assertActive(active.controller.signal);
           const id = text(call.id, 128, "Tool call ID");
+          if (active.seenToolCallIds.has(id)) throw new Error("Mission tool call IDs must be unique.");
+          active.seenToolCallIds.add(id);
           const name = text(call.name, 128, "Tool name");
-          const output = await this.tools.execute({ ...call, id, name }, active.controller.signal);
+          // Record intent before dispatch. If the process dies before mission.tool-result,
+          // recovery must treat this operation as uncertain and must never replay it blindly.
+          await this.append("mission.tool-dispatch-started", { runId, callId: id, tool: name });
+          let output: string;
+          try {
+            output = await this.tools.execute({ ...call, id, name }, active.controller.signal);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Tool execution failed before a result was returned.";
+            await this.append("mission.tool-result", { runId, callId: id, tool: name, error: message });
+            await this.append("mission.message", {
+              runId, message: { role: "tool", toolCallId: id, content: "Tool failed: " + message },
+            });
+            throw error;
+          }
           if (typeof output !== "string" || output.length > this.maxMessageChars) throw new Error("Tool output must be a string within the configured message limit.");
           assertActive(active.controller.signal);
           active.toolCalls++;
           active.history.push({ role: "tool", toolCallId: id, content: output });
           await this.append("mission.tool-result", { runId, callId: id, tool: name, output });
+          await this.append("mission.message", { runId, message: { role: "tool", toolCallId: id, content: output } });
         }
       }
       throw new Error(`Mission exceeded the ${this.maxTurns}-turn limit.`);

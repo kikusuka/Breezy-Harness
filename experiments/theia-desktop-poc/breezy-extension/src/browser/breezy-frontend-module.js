@@ -26,6 +26,8 @@ import './style/breezy-missions.css';
 import './style/breezy-activity.css';
 import './style/breezy-home.css';
 import './style/breezy-agents.css';
+// Load the shared visual layer last so it consistently skins each widget.
+import './style/breezy-theme.css';
 
 export default new ContainerModule(bind => {
     bind(BreezyChatAgent).toSelf().inSingletonScope();
