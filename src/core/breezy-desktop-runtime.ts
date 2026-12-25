@@ -9,6 +9,7 @@ import type { RunStatus, TransitionOptions } from "./run-lifecycle";
 import { createModelPerformanceTracker, type ModelOutcomeRecord } from "./model-performance-tracker";
 import { denyUnresolvedApprovalsOnStartup } from "./approval-recovery";
 import { readMissionTranscript } from "./mission-transcript";
+import { readMissionRuntimeBinding } from "./mission-runtime-binding";
 import { deriveModelAdaptation, type AdaptationInput, type ModelAdaptation } from "./model-adaptation";
 import { createPermissionEnforcedRunnerGateway, type RunnerRequest } from "./runner-gateway";
 import { createRunnerProcessTransport } from "./runner-process-transport";
@@ -108,11 +109,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
         if (!existingRun || existingRun.status !== "paused") {
           throw new Error("Only a paused mission can be resumed after a desktop restart.");
         }
-        const binding = [...journal.snapshot()].reverse().find(event => {
-          const payload = event.payload && typeof event.payload === "object" ? event.payload as Record<string, unknown> : {};
-          return event.type === "mission.runtime-binding" && payload.runId === input.runId;
-        });
-        const saved = binding?.payload && typeof binding.payload === "object" ? binding.payload as Record<string, unknown> : {};
+        const saved = readMissionRuntimeBinding(journal.snapshot(), input.runId);
         if (saved.modelId !== input.modelId || saved.sessionId !== input.sessionId) {
           throw new Error("The original model and chat session must be restored exactly before this mission can continue.");
         }
