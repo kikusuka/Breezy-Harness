@@ -21,6 +21,7 @@ export interface MissionTeamOptions {
   readonly maxParallelWorkers?: number;
   readonly sharedContext?: readonly string[];
   readonly signal: AbortSignal;
+  readonly waitIfPaused?: () => Promise<void>;
   readonly runWorker: (input: MissionTeamWorkerInput) => Promise<string>;
   readonly record?: (event: {
     readonly type: "mission.worker.started" | "mission.worker.completed" | "mission.worker.failed";
@@ -85,6 +86,8 @@ export async function runMissionTeam(options: MissionTeamOptions): Promise<reado
     while (true) {
       if (teamController.signal.aborted) throw new Error("Mission team execution was cancelled.");
       if (firstError !== undefined) return;
+      await options.waitIfPaused?.();
+      if (teamController.signal.aborted) throw new Error("Mission team execution was cancelled.");
       const index = nextIndex++;
       if (index >= options.tasks.length) return;
       const task = options.tasks[index];
