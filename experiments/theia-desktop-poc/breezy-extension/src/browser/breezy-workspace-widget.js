@@ -119,6 +119,12 @@ export class BreezyWorkspaceWidget extends Widget {
         ], value => this.setPreference('breezy.workspace.agentContext', value, PreferenceScope.Workspace));
         this.advancedSettings.appendChild(this.contextSelect.row);
 
+        this.executionSelect = this.createSelect('Worker execution', [
+            ['sequential', 'Sequential'],
+            ['parallel', 'Parallel']
+        ], value => this.setPreference('breezy.workspace.executionMode', value, PreferenceScope.Workspace));
+        this.advancedSettings.appendChild(this.executionSelect.row);
+
         this.layoutToggle = document.createElement('label');
         this.layoutToggle.className = 'breezy-workspace-toggle';
         this.layoutCheckbox = document.createElement('input');
@@ -131,7 +137,7 @@ export class BreezyWorkspaceWidget extends Widget {
 
         this.settingsNote = document.createElement('p');
         this.settingsNote.className = 'breezy-workspace-settings-note';
-        this.settingsNote.textContent = 'Agent access follows the one-or-multiple project setting. Each mission runs against one selected local project folder and one model at a time. Multi-agent execution and adaptive layout are not active yet. Developer Mode never bypasses approvals.';
+        this.settingsNote.textContent = 'Agent count, context sharing, and worker execution mode control delegated mission teams. Repository scope controls which local project roots are available. Adaptive layout is still a saved preference only. Developer Mode never bypasses approvals.';
         this.settings.appendChild(this.settingsNote);
         this.settingsError = document.createElement('p');
         this.settingsError.className = 'breezy-workspace-settings-error';
@@ -210,12 +216,14 @@ export class BreezyWorkspaceWidget extends Widget {
         this.repositorySelect.select.value = this.preferenceService.get('breezy.workspace.repositoryMode', 'multiple');
         this.agentsSelect.select.value = this.preferenceService.get('breezy.workspace.agentsPerProject', 'multiple');
         this.contextSelect.select.value = this.preferenceService.get('breezy.workspace.agentContext', 'isolated');
+        this.executionSelect.select.value = this.preferenceService.get('breezy.workspace.executionMode', 'sequential');
         this.layoutCheckbox.checked = this.preferenceService.get('breezy.workspace.adaptiveLayout', true);
         const hasWorkspace = this.workspaceService.tryGetRoots().length > 0;
         for (const control of [
             this.repositorySelect.select,
             this.agentsSelect.select,
             this.contextSelect.select,
+            this.executionSelect.select,
             this.layoutCheckbox
         ]) {
             control.disabled = !hasWorkspace;
