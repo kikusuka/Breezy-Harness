@@ -53,6 +53,7 @@ interface ActiveMission {
   readonly history: MissionMessage[];
   completion: Promise<RunSnapshot>;
   paused: boolean;
+  pauseGate?: Promise<void>;
   readonly resumeWaiters: Set<() => void>;
   redirect?: string;
   userInput?: string;
@@ -347,10 +348,15 @@ export class MissionAgentLoop {
   private async checkpoint(runId: string, active: ActiveMission): Promise<void> {
     assertActive(active.controller.signal);
     if (!active.paused) return;
-    if (this.coordinator.get(runId)?.status === "running") await this.coordinator.transition(runId, "paused");
-    await this.waitForResume(active);
-    assertActive(active.controller.signal);
-    if (this.coordinator.get(runId)?.status === "paused") await this.coordinator.transition(runId, "running");
+    if (!active.pauseGate) {
+      active.pauseGate = (async () => {
+        if (this.coordinator.get(runId)?.status === "running") await this.coordinator.transition(runId, "paused");
+        await this.waitForResume(active);
+        assertActive(active.controller.signal);
+        if (this.coordinator.get(runId)?.status === "paused") await this.coordinator.transition(runId, "running");
+      })().finally(() => { active.pauseGate = undefined; });
+    }
+    await active.pauseGate;
   }
 
   private waitForResume(active: ActiveMission): Promise<void> {
