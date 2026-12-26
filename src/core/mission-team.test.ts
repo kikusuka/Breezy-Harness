@@ -72,7 +72,10 @@ describe("runMissionTeam", () => {
   });
 
   it("records worker lifecycle events", async () => {
-    const record = vi.fn(async () => undefined);
+    const record = vi.fn(async (_event: {
+      type: "mission.worker.started" | "mission.worker.completed" | "mission.worker.failed";
+      taskId: string; summary?: string; error?: string;
+    }) => undefined);
     await runMissionTeam({
       tasks: [tasks[0]],
       contextMode: "isolated",
