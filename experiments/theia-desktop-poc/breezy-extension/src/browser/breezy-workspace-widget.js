@@ -231,7 +231,7 @@ export class BreezyWorkspaceWidget extends Widget {
         if (!hasWorkspace) {
             this.settingsNote.textContent = 'Open a project folder to configure workspace-scoped options.';
         } else {
-            this.settingsNote.textContent = 'Developer Mode reveals more controls. It never bypasses approvals or changes execution permissions.';
+            this.settingsNote.textContent = 'Agent count, context sharing, and worker execution mode control delegated mission teams. Repository scope controls which local project roots are available. Adaptive layout is still a saved preference only. Developer Mode never bypasses approvals.';
         }
     }
 
