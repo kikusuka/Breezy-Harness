@@ -232,7 +232,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
             const args = call.arguments && typeof call.arguments === "object" && !Array.isArray(call.arguments)
               ? call.arguments as Record<string, unknown> : {};
             if (!Array.isArray(args.tasks)) throw new Error("Delegation requires a tasks array.");
-            const sharedContext = history.map(message => `${message.role.toUpperCase()}: ${message.content}`).slice(-12);
+            const sharedContext = [history.slice(-8).map(message => `${message.role.toUpperCase()}: ${message.content}`).join("\n").slice(-3_000)];
             const results = await runMissionTeam({
               tasks: args.tasks as { id: string; title: string; objective: string }[],
               contextMode: agentContext,
