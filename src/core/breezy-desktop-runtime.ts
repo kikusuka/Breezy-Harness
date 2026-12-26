@@ -198,10 +198,23 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
               && (value.runtimeVerified === true || value.readbackVerified === true || value.exitCodeVerified === true);
           } catch { return false; }
         });
-        if (successful.length === 0) return [];
+        const verifiedWorkers = results.reduce((count, message) => {
+          try {
+            const value = JSON.parse(message.content) as { workers?: unknown };
+            if (!Array.isArray(value.workers)) return count;
+            return count + value.workers.filter(worker => {
+              if (!worker || typeof worker !== "object") return false;
+              const evidence = (worker as { evidence?: unknown }).evidence;
+              return Array.isArray(evidence) && evidence.some(item => item && typeof item === "object"
+                && (item as { kind?: unknown }).kind === "runtime"
+                && typeof (item as { summary?: unknown }).summary === "string");
+            }).length;
+          } catch { return count; }
+        }, 0);
+        if (successful.length === 0 && verifiedWorkers === 0) return [];
         return [{
           id: randomUUID(), kind: "runtime" as const,
-          summary: `${successful.length} Runner operation(s) returned independent runtime evidence; writes were read back and compared, commands required exit code 0, and reads/lists confirmed access.`,
+          summary: `${successful.length} direct Runner operation(s) and ${verifiedWorkers} independently verified worker task(s) supplied runtime evidence; writes were read back and compared, and commands required exit code 0.`,
           recordedAt: new Date().toISOString(),
         }];
       };
@@ -264,8 +277,9 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
                       const payload = event.payload && typeof event.payload === "object" ? event.payload as Record<string, unknown> : {};
                       if (payload.runId === handle.runId && typeof payload.summary === "string") summary = payload.summary;
                     }
-                    if (!summary) throw new Error(`Worker ${task.id} produced no verified summary.`);
-                    return summary;
+                    const workerEvidence = snapshot.evidence.filter(item => item.kind === "runtime");
+                    if (!summary || workerEvidence.length === 0) throw new Error(`Worker ${task.id} produced no verified summary and evidence.`);
+                    return JSON.stringify({ summary, evidence: workerEvidence });
                   } finally {
                     workerSignal.removeEventListener("abort", cancelWorker);
                   }
@@ -274,7 +288,11 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
                 }
               },
             });
-            return JSON.stringify({ workers: results });
+            const workers = results.map(result => {
+              const detail = JSON.parse(result.summary) as { summary: string; evidence: unknown[] };
+              return { taskId: result.taskId, summary: detail.summary, evidence: detail.evidence };
+            });
+            return JSON.stringify({ workers });
           },
         },
         verifier: { verify: verifyMission },
