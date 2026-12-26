@@ -123,6 +123,46 @@ describe("MissionAgentLoop", () => {
     expect((await handle.completion).status).toBe("verifying");
     await loop.close();
   });
+  it("resumes all concurrent worker checkpoints after a parent pause", async () => {
+    let markStarted!: () => void;
+    let allowWaiters!: () => void;
+    const started = new Promise<void>(resolve => { markStarted = resolve; });
+    const gate = new Promise<void>(resolve => { allowWaiters = resolve; });
+    const loop = new MissionAgentLoop({
+      journal: createJournal(),
+      model: {
+        next: vi.fn()
+          .mockResolvedValueOnce({ kind: "tool_calls", calls: [
+            { id: "worker-a", name: "read_file", arguments: { path: "a.txt" } },
+          ] })
+          .mockResolvedValueOnce({ kind: "final", summary: "Both worker checkpoints resumed." }),
+      },
+      tools: {
+        async execute(_call, _signal, _history, waitIfPaused) {
+          markStarted();
+          await gate;
+          await Promise.all([waitIfPaused!(), waitIfPaused!()]);
+          return "read complete";
+        },
+      },
+      verifier: { verify: async () => [{
+        id: "evidence", kind: "runtime", summary: "Read operation verified.", recordedAt: new Date().toISOString(),
+      }] },
+      createId: () => "run-concurrent-pause",
+    });
+    const handle = await loop.start({ id: "mission-concurrent-pause", title: "Pause team", objective: "Wait at two worker checkpoints." });
+    await started;
+    await loop.pause(handle.runId);
+    allowWaiters();
+    for (let attempt = 0; attempt < 20 && loop.get(handle.runId)?.status !== "paused"; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    expect(loop.get(handle.runId)?.status).toBe("paused");
+    await loop.resume(handle.runId);
+    expect((await handle.completion).status).toBe("verifying");
+    await loop.close();
+  });
+
   it("rejects duplicate tool call IDs before a second dispatch", async () => {
     const execute = vi.fn(async () => "first result");
     const loop = new MissionAgentLoop({
