@@ -224,7 +224,7 @@ export class MissionAgentLoop {
     active.controller.abort(reason);
     active.paused = false;
     for (const wake of active.resumeWaiters) wake();
-      active.resumeWaiters.clear();
+    active.resumeWaiters.clear();
     return active.completion;
   }
 
