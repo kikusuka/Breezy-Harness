@@ -246,7 +246,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
                     ...(context.length ? ["Shared lead context:", ...context] : []),
                   ].join("\n\n");
                   const handle = await workerLoop.start({
-                    id: `${input.missionId}:worker:${task.id}`,
+                    id: `worker-${randomUUID()}`,
                     title: task.title,
                     objective,
                   });
