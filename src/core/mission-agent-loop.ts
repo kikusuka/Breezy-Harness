@@ -26,7 +26,7 @@ export interface MissionModel {
   next(input: { mission: MissionDefinition; history: readonly MissionMessage[]; redirect?: string; signal: AbortSignal }): Promise<MissionModelTurn>;
 }
 export interface MissionToolExecutor {
-  execute(call: MissionToolCall, signal: AbortSignal): Promise<string>;
+  execute(call: MissionToolCall, signal: AbortSignal, history?: readonly MissionMessage[]): Promise<string>;
 }
 export interface MissionVerifier {
   verify(input: { mission: MissionDefinition; summary: string; history: readonly MissionMessage[]; signal: AbortSignal }): Promise<readonly RunEvidence[]>;
@@ -312,7 +312,7 @@ export class MissionAgentLoop {
           await this.append("mission.tool-dispatch-started", { runId, callId: id, tool: name });
           let output: string;
           try {
-            output = await this.tools.execute({ ...call, id, name }, active.controller.signal);
+            output = await this.tools.execute({ ...call, id, name }, active.controller.signal, Object.freeze([...active.history]));
           } catch (error) {
             const message = error instanceof Error ? error.message : "Tool execution failed before a result was returned.";
             await this.append("mission.tool-result", { runId, callId: id, tool: name, error: message });
