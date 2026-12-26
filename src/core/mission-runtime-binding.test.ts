@@ -9,6 +9,19 @@ describe("readMissionRuntimeBinding", () => {
       { type: "mission.runtime-binding", payload: { runId: "run-1", modelId: "provider/model-v2", sessionId: "session-1" } },
     ], "run-1")).toEqual({
       runId: "run-1", modelId: "provider/model-v2", sessionId: "session-1",
+      agentsPerProject: "single", agentContext: "isolated", executionMode: "sequential",
+    });
+  });
+
+
+  it("restores saved team settings and keeps legacy records safe", () => {
+    expect(readMissionRuntimeBinding([
+      { type: "mission.runtime-binding", payload: {
+        runId: "run-team", modelId: "provider/model", sessionId: "session-team",
+        agentsPerProject: "multiple", agentContext: "shared", executionMode: "parallel",
+      } },
+    ], "run-team")).toMatchObject({
+      agentsPerProject: "multiple", agentContext: "shared", executionMode: "parallel",
     });
   });
 

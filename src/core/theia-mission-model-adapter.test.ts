@@ -31,6 +31,31 @@ describe("createTheiaMissionModelAdapter", () => {
     expect(request.mock.calls[0][0]).not.toHaveProperty("tools");
   });
 
+  it("allows delegation only for a lead adapter", async () => {
+    const request = vi.fn(async () => ({ text: JSON.stringify({
+      kind: "tool_calls",
+      calls: [{ id: "delegate-1", name: "breezy_delegate_tasks", arguments: { tasks: [
+        { id: "task-a", title: "Research", objective: "Find evidence." },
+      ] } }],
+    }) }));
+    const input = {
+      mission: { id: "mission-team", title: "Coordinate", objective: "Delegate independent work." },
+      history: [], signal: new AbortController().signal,
+    };
+    const lead = createTheiaMissionModelAdapter({
+      model: model(request), sessionId: "session-team", createCancellationSource: cancellation,
+      allowDelegation: true,
+    });
+    await expect(lead.next(input)).resolves.toMatchObject({ kind: "tool_calls", calls: [
+      { name: "breezy_delegate_tasks" },
+    ] });
+    const worker = createTheiaMissionModelAdapter({
+      model: model(request), sessionId: "session-team", createCancellationSource: cancellation,
+      allowDelegation: false,
+    });
+    await expect(worker.next(input)).rejects.toThrow(/unsupported Breezy tool/);
+  });
+
   it("rejects unsupported tool proposals before Core can dispatch them", async () => {
     const request = vi.fn(async () => ({ text: JSON.stringify({
       kind: "tool_calls",

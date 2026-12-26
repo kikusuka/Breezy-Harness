@@ -25,7 +25,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          # Theia 1.78's native-keymap dependency does not build against Node 24's V8 headers.
+          node-version: 22
       - name: Install Linux native build and display prerequisites
         if: runner.os == 'Linux'
         run: |

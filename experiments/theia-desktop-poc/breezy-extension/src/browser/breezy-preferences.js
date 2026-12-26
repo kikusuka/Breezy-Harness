@@ -30,6 +30,13 @@ export const breezyPreferenceSchema = {
             scope: PreferenceScope.Workspace,
             description: 'Choose whether agents have isolated or explicitly shared context.'
         },
+        'breezy.workspace.executionMode': {
+            type: 'string',
+            enum: ['sequential', 'parallel'],
+            default: 'sequential',
+            scope: PreferenceScope.Workspace,
+            description: 'Choose whether delegated workers run one at a time or concurrently.'
+        },
         'breezy.workspace.adaptiveLayout': {
             type: 'boolean',
             default: true,

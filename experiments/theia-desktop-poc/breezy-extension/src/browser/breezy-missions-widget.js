@@ -355,7 +355,10 @@ export class BreezyMissionsWidget extends Widget {
             const started = await this.runnerClient.startMission({
                 runId, missionId: item.id, title: item.title,
                 objective: [item.title, item.recoveryNotes ? 'Recovery context: ' + item.recoveryNotes : ''].filter(Boolean).join('\n\n'),
-                modelId: selectedModel.id, sessionId: activeSession.id
+                modelId: selectedModel.id, sessionId: activeSession.id,
+                agentsPerProject: this.preferenceService.get('breezy.workspace.agentsPerProject', 'multiple'),
+                agentContext: this.preferenceService.get('breezy.workspace.agentContext', 'isolated'),
+                executionMode: this.preferenceService.get('breezy.workspace.executionMode', 'sequential')
             }, workspaceUri);
             if (item.recoveryNotes) await this.saveMissionPatch(item.id, { recoveryNotes: undefined }, workspaceUri);
             const runs = await this.runnerClient.listMissions(workspaceUri);

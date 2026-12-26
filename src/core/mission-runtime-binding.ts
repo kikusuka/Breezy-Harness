@@ -2,6 +2,9 @@ export interface MissionRuntimeBinding {
   readonly runId: string;
   readonly modelId: string;
   readonly sessionId: string;
+  readonly agentsPerProject: "single" | "multiple";
+  readonly agentContext: "isolated" | "shared";
+  readonly executionMode: "sequential" | "parallel";
 }
 
 export interface MissionRuntimeBindingRecord {
@@ -24,7 +27,10 @@ export function readMissionRuntimeBinding(
       || typeof payload.sessionId !== "string" || !payload.sessionId.trim()) {
       throw new Error("The persisted model/session binding is invalid.");
     }
-    return Object.freeze({ runId, modelId: payload.modelId, sessionId: payload.sessionId });
+    const agentsPerProject = payload.agentsPerProject === "multiple" ? "multiple" : "single";
+    const agentContext = payload.agentContext === "shared" ? "shared" : "isolated";
+    const executionMode = payload.executionMode === "parallel" ? "parallel" : "sequential";
+    return Object.freeze({ runId, modelId: payload.modelId, sessionId: payload.sessionId, agentsPerProject, agentContext, executionMode });
   }
   throw new Error("This mission has no persisted model/session binding and cannot be safely resumed after restart.");
 }
