@@ -108,7 +108,10 @@ export function createTheiaMissionModelAdapter(options: TheiaMissionModelAdapter
   if (!options.sessionId.trim()) throw new Error("A Theia chat session ID is required.");
   const createRequestId = options.createRequestId ?? (() => globalThis.crypto.randomUUID());
   const allowDelegation = options.allowDelegation === true;
-  const systemPrompt = SYSTEM_PROMPT
+  const baseSystemPrompt = allowDelegation
+    ? SYSTEM_PROMPT.replace("breezy_run_command", "breezy_run_command|breezy_delegate_tasks")
+    : SYSTEM_PROMPT;
+  const systemPrompt = baseSystemPrompt
     + (options.rolePrompt ? `\n${options.rolePrompt}` : "")
     + (allowDelegation
       ? `\nYou are the lead agent in a team. You may delegate independent subtasks using exactly this tool call: {"kind":"tool_calls","calls":[{"id":"unique-id","name":"breezy_delegate_tasks","arguments":{"tasks":[{"id":"short-unique-id","title":"Task title","objective":"Specific bounded task"}]}}]}. Delegate only genuinely independent work, with 1-8 tasks. Do not ask workers to modify the same files. Wait for worker results, then inspect and synthesize them. You remain responsible for the final answer and must not claim worker results before they return.`
