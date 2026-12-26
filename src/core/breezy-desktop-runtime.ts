@@ -156,6 +156,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
           : call.name === "breezy_run_command" ? "run" : undefined;
         if (!method) throw new Error("Unsupported mission tool.");
         const operation = async () => {
+          if (signal.aborted) throw new Error("Mission tool call was cancelled before Runner dispatch.");
           const request = {
             version: 1 as const, id: randomUUID(), method,
             ...(typeof args.path === "string" ? { path: args.path } : {}),
