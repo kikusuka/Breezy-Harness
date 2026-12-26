@@ -71,6 +71,27 @@ describe("runMissionTeam", () => {
     expect(observed).toEqual([[], ["Lead finding A", "Lead finding B"]]);
   });
 
+  it("waits for the parent mission to resume before starting workers", async () => {
+    let release!: () => void;
+    const resumed = new Promise<void>(resolve => { release = resolve; });
+    let paused = true;
+    const runWorker = vi.fn(async () => "done");
+    const work = runMissionTeam({
+      tasks: [tasks[0]],
+      contextMode: "isolated",
+      executionMode: "sequential",
+      signal: new AbortController().signal,
+      waitIfPaused: async () => { if (paused) await resumed; },
+      runWorker,
+    });
+    await Promise.resolve();
+    expect(runWorker).not.toHaveBeenCalled();
+    paused = false;
+    release();
+    await expect(work).resolves.toHaveLength(1);
+    expect(runWorker).toHaveBeenCalledOnce();
+  });
+
   it("records worker lifecycle events", async () => {
     const record = vi.fn(async (_event: {
       type: "mission.worker.started" | "mission.worker.completed" | "mission.worker.failed";
