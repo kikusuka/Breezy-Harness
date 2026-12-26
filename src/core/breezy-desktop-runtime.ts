@@ -231,8 +231,8 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
               async runWorker({ task, context, signal: workerSignal }) {
                 const workerAdapter = createTheiaMissionModelAdapter({
                   model, sessionId: input.sessionId, createCancellationSource,
-                  agentId: `Breezy-worker-${randomUUID()}`,
                   allowDelegation: false,
+                  rolePrompt: "You are an independent delegated worker. Complete only the assigned task, use workspace tools for evidence, and return a concise verified result. Do not delegate or expand the task.";
                 });
                 const workerLoop = new MissionAgentLoop({
                   journal, coordinator: runCoordinator, model: workerAdapter,
