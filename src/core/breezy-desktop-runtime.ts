@@ -14,6 +14,7 @@ import { deriveModelAdaptation, type AdaptationInput, type ModelAdaptation } fro
 import { createPermissionEnforcedRunnerGateway, type RunnerRequest } from "./runner-gateway";
 import { createRunnerProcessTransport } from "./runner-process-transport";
 import { MissionAgentLoop } from "./mission-agent-loop";
+import { runMissionTeam } from "./mission-team";
 import { createTheiaMissionModelAdapter, type TheiaLanguageModel, type TheiaCancellationSource } from "./theia-mission-model-adapter";
 
 export async function createBreezyDesktopRuntime(workspacePath: string, runnerEntry: string) {
@@ -97,6 +98,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
     },
     async startMission(input: {
       runId: string; missionId: string; title: string; objective: string; modelId: string; sessionId: string; resumeExisting?: boolean;
+      agentsPerProject?: "single" | "multiple"; agentContext?: "isolated" | "shared"; executionMode?: "sequential" | "parallel";
     }, model: TheiaLanguageModel, createCancellationSource: () => TheiaCancellationSource) {
       if (!input || !input.runId || !input.missionId || !input.title || !input.objective || !input.sessionId) {
         throw new Error("A mission ID, title, objective, run ID, and chat session are required.");
@@ -116,85 +118,159 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
         if (saved.modelId !== input.modelId || saved.sessionId !== input.sessionId) {
           throw new Error("The original model and chat session must be restored exactly before this mission can continue.");
         }
+        input = { ...input, agentsPerProject: saved.agentsPerProject, agentContext: saved.agentContext, executionMode: saved.executionMode };
       } else {
         if (existingRun) throw new Error("This mission run already exists.");
+        input = {
+          ...input,
+          agentsPerProject: input.agentsPerProject === "multiple" ? "multiple" : "single",
+          agentContext: input.agentContext === "shared" ? "shared" : "isolated",
+          executionMode: input.executionMode === "parallel" ? "parallel" : "sequential",
+        };
         await journal.append("mission.runtime-binding", {
           runId: input.runId, modelId: input.modelId, sessionId: input.sessionId,
+          agentsPerProject: input.agentsPerProject, agentContext: input.agentContext, executionMode: input.executionMode,
           recordedAt: new Date().toISOString(),
         });
       }
-      const adapter = createTheiaMissionModelAdapter({ model, sessionId: input.sessionId, createCancellationSource });
+      const agentsPerProject = input.agentsPerProject === "multiple" ? "multiple" : "single";
+      const agentContext = input.agentContext === "shared" ? "shared" : "isolated";
+      const executionMode = input.executionMode === "parallel" ? "parallel" : "sequential";
+      let mutationQueue: Promise<unknown> = Promise.resolve();
+      const executeWorkspaceTool = async (call: { name: string; arguments: unknown }, signal: AbortSignal): Promise<string> => {
+        if (signal.aborted) throw new Error("Mission tool call was cancelled.");
+        const args = call.arguments && typeof call.arguments === "object" && !Array.isArray(call.arguments)
+          ? call.arguments as Record<string, unknown> : {};
+        const method: RunnerRequest["method"] | undefined = call.name === "breezy_list_files" ? "list"
+          : call.name === "breezy_read_file" ? "read"
+          : call.name === "breezy_write_file" ? "write"
+          : call.name === "breezy_run_command" ? "run" : undefined;
+        if (!method) throw new Error("Unsupported mission tool.");
+        const operation = async () => {
+          const request = {
+            version: 1 as const, id: randomUUID(), method,
+            ...(typeof args.path === "string" ? { path: args.path } : {}),
+            ...(typeof args.content === "string" ? { content: args.content } : {}),
+            ...(typeof args.command === "string" ? { command: args.command } : {}),
+            ...(Array.isArray(args.args) && args.args.every(value => typeof value === "string") ? { args: args.args as string[] } : {}),
+          };
+          const cancelPendingApproval = () => {
+            const pending = pendingApprovals.get(request.id);
+            if (pending) {
+              pendingApprovals.delete(request.id);
+              clearTimeout(pending.timer);
+              pending.resolve(false);
+            }
+          };
+          signal.addEventListener("abort", cancelPendingApproval, { once: true });
+          let response;
+          try {
+            response = await gateway.execute(request);
+          } finally {
+            signal.removeEventListener("abort", cancelPendingApproval);
+          }
+          if (!response.ok) throw new Error(response.error?.message ?? "Runner operation failed.");
+          if (method === "write") {
+            const readback = await gateway.execute({ version: 1, id: randomUUID(), method: "read", path: request.path });
+            if (!readback.ok || (readback.result as { content?: unknown } | undefined)?.content !== args.content) {
+              throw new Error("Write verification failed: the saved file did not match the requested content.");
+            }
+            return JSON.stringify({ method, result: response.result, readbackVerified: true });
+          }
+          if (method === "run") {
+            const result = response.result as { exitCode?: unknown } | undefined;
+            return JSON.stringify({ method, result, exitCodeVerified: result?.exitCode === 0 });
+          }
+          return JSON.stringify({ method, result: response.result, runtimeVerified: true });
+        };
+        if (method !== "write" && method !== "run") return operation();
+        const queued = mutationQueue.then(operation, operation);
+        mutationQueue = queued.then(() => undefined, () => undefined);
+        return queued;
+      };
+      const verifyMission = async ({ history, signal }: { history: readonly { role: string; content: string }[]; signal: AbortSignal }) => {
+        if (signal.aborted) throw new Error("Mission verification was cancelled.");
+        const results = history.filter(message => message.role === "tool");
+        const successful = results.filter(message => {
+          try {
+            const value = JSON.parse(message.content) as Record<string, unknown>;
+            return value !== null && typeof value === "object"
+              && (value.runtimeVerified === true || value.readbackVerified === true || value.exitCodeVerified === true);
+          } catch { return false; }
+        });
+        if (successful.length === 0) return [];
+        return [{
+          id: randomUUID(), kind: "runtime" as const,
+          summary: `${successful.length} Runner operation(s) returned independent runtime evidence; writes were read back and compared, commands required exit code 0, and reads/lists confirmed access.`,
+          recordedAt: new Date().toISOString(),
+        }];
+      };
+      const adapter = createTheiaMissionModelAdapter({
+        model, sessionId: input.sessionId, createCancellationSource,
+        allowDelegation: agentsPerProject === "multiple",
+      });
       const loop = new MissionAgentLoop({
         journal, coordinator: runCoordinator, model: adapter,
         createId: (() => { let first = true; return () => { if (first) { first = false; return input.runId; } return randomUUID(); }; })(),
         tools: {
-          async execute(call, signal) {
-            if (signal.aborted) throw new Error("Mission tool call was cancelled.");
+          async execute(call, signal, history = []) {
+            if (call.name !== "breezy_delegate_tasks") return executeWorkspaceTool(call, signal);
+            if (agentsPerProject !== "multiple") throw new Error("Multi-agent execution is disabled in workspace Settings.");
             const args = call.arguments && typeof call.arguments === "object" && !Array.isArray(call.arguments)
               ? call.arguments as Record<string, unknown> : {};
-            const method: RunnerRequest["method"] | undefined = call.name === "breezy_list_files" ? "list"
-              : call.name === "breezy_read_file" ? "read"
-              : call.name === "breezy_write_file" ? "write"
-              : call.name === "breezy_run_command" ? "run" : undefined;
-            if (!method) throw new Error("Unsupported mission tool.");
-            const request = {
-              version: 1 as const, id: randomUUID(), method,
-              ...(typeof args.path === "string" ? { path: args.path } : {}),
-              ...(typeof args.content === "string" ? { content: args.content } : {}),
-              ...(typeof args.command === "string" ? { command: args.command } : {}),
-              ...(Array.isArray(args.args) && args.args.every(value => typeof value === "string") ? { args: args.args as string[] } : {}),
-            };
-            const cancelPendingApproval = () => {
-              const pending = pendingApprovals.get(request.id);
-              if (pending) {
-                pendingApprovals.delete(request.id);
-                clearTimeout(pending.timer);
-                pending.resolve(false);
-              }
-            };
-            signal.addEventListener("abort", cancelPendingApproval, { once: true });
-            let response;
-            try {
-              response = await gateway.execute(request);
-            } finally {
-              signal.removeEventListener("abort", cancelPendingApproval);
-            }
-            if (!response.ok) throw new Error(response.error?.message ?? "Runner operation failed.");
-            if (method === "write") {
-              const readback = await gateway.execute({ version: 1, id: randomUUID(), method: "read", path: request.path });
-              if (!readback.ok || (readback.result as { content?: unknown } | undefined)?.content !== args.content) {
-                throw new Error("Write verification failed: the saved file did not match the requested content.");
-              }
-              return JSON.stringify({ method, result: response.result, readbackVerified: true });
-            }
-            if (method === "run") {
-              const result = response.result as { exitCode?: unknown } | undefined;
-              // Preserve failing command output for the model to diagnose. Only exit code 0
-              // contributes independent verification evidence.
-              return JSON.stringify({ method, result, exitCodeVerified: result?.exitCode === 0 });
-            }
-            return JSON.stringify({ method, result: response.result, runtimeVerified: true });
-          },
-        },
-        verifier: {
-          async verify({ history, signal }) {
-            if (signal.aborted) throw new Error("Mission verification was cancelled.");
-            const results = history.filter(message => message.role === "tool");
-            const successful = results.filter(message => {
-              try {
-                const value = JSON.parse(message.content) as Record<string, unknown>;
-                return value !== null && typeof value === "object"
-                  && (value.runtimeVerified === true || value.readbackVerified === true || value.exitCodeVerified === true);
-              } catch { return false; }
+            if (!Array.isArray(args.tasks)) throw new Error("Delegation requires a tasks array.");
+            const sharedContext = history.map(message => `${message.role.toUpperCase()}: ${message.content}`).slice(-12);
+            const results = await runMissionTeam({
+              tasks: args.tasks as { id: string; title: string; objective: string }[],
+              contextMode: agentContext,
+              executionMode,
+              maxParallelWorkers: 3,
+              sharedContext,
+              signal,
+              record: event => journal.append(event.type, { parentRunId: input.runId, ...event }),
+              async runWorker({ task, context, signal: workerSignal }) {
+                const workerAdapter = createTheiaMissionModelAdapter({
+                  model, sessionId: input.sessionId, createCancellationSource,
+                  agentId: `Breezy-worker-${randomUUID()}`,
+                  allowDelegation: false,
+                });
+                const workerLoop = new MissionAgentLoop({
+                  journal, coordinator: runCoordinator, model: workerAdapter,
+                  tools: { execute: executeWorkspaceTool },
+                  verifier: { verify: verifyMission },
+                  maxTurns: 12, maxToolCalls: 24,
+                });
+                try {
+                  const objective = [
+                    task.objective,
+                    ...(context.length ? ["Shared lead context:", ...context] : []),
+                  ].join("\n\n");
+                  const handle = await workerLoop.start({
+                    id: `${input.missionId}:worker:${task.id}`,
+                    title: task.title,
+                    objective,
+                  });
+                  const snapshot = await handle.completion;
+                  if (snapshot.status !== "verifying") {
+                    throw new Error(`Worker ${task.id} ended in state ${snapshot.status}.`);
+                  }
+                  let summary: string | undefined;
+                  for (const event of journal.snapshot()) {
+                    if (event.type !== "mission.awaiting-review") continue;
+                    const payload = event.payload && typeof event.payload === "object" ? event.payload as Record<string, unknown> : {};
+                    if (payload.runId === handle.runId && typeof payload.summary === "string") summary = payload.summary;
+                  }
+                  if (!summary) throw new Error(`Worker ${task.id} produced no verified summary.`);
+                  return summary;
+                } finally {
+                  await workerLoop.close();
+                }
+              },
             });
-            if (successful.length === 0) return [];
-            return [{
-              id: randomUUID(), kind: "runtime",
-              summary: `${successful.length} Runner operation(s) returned independent runtime evidence; writes were read back and compared, commands required exit code 0, and reads/lists confirmed access.`,
-              recordedAt: new Date().toISOString(),
-            }];
+            return JSON.stringify({ workers: results });
           },
         },
+        verifier: { verify: verifyMission },
       });
       missionLoops.set(input.runId, loop);
       const handle = input.resumeExisting === true
