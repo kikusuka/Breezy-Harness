@@ -373,8 +373,15 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
           summary: "The user reviewed the parent mission result, including this worker's contribution.",
           recordedAt: at,
         };
-        await runCoordinator.transition(workerRunId, "completed", { at, evidence: [workerReview] });
-        await journal.append("mission.worker.user-reviewed", { parentRunId: runId, workerRunId, evidence: workerReview }, at);
+        try {
+          await runCoordinator.transition(workerRunId, "completed", { at, evidence: [workerReview] });
+          await journal.append("mission.worker.user-reviewed", { parentRunId: runId, workerRunId, evidence: workerReview }, at);
+        } catch (error) {
+          await journal.append("mission.worker.review-finalization-failed", {
+            parentRunId: runId, workerRunId,
+            error: error instanceof Error ? error.message : "Worker review finalization failed.",
+          }, at);
+        }
       }
       return completed;
     },
@@ -444,6 +451,12 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
           summary = { runId: snapshot.id, status: snapshot.status };
         } else if (record.type === "run.transitioned") {
           summary = { runId: payload.runId, status: payload.nextStatus };
+        } else if (record.type.startsWith("mission.worker.")) {
+          summary = {
+            parentRunId: payload.parentRunId, taskId: payload.taskId, workerRunId: payload.workerRunId,
+            summary: payload.summary, error: payload.error,
+            status: record.type.slice("mission.worker.".length),
+          };
         } else if (record.type === "model.outcome.recorded") {
           summary = {
             providerId: payload.providerId, modelId: payload.modelId, taskKind: payload.taskKind,
