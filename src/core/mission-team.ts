@@ -91,8 +91,8 @@ export async function runMissionTeam(options: MissionTeamOptions): Promise<reado
       const index = nextIndex++;
       if (index >= options.tasks.length) return;
       const task = options.tasks[index];
-      await options.record?.({ type: "mission.worker.started", taskId: task.id });
       try {
+        await options.record?.({ type: "mission.worker.started", taskId: task.id });
         const summary = await options.runWorker({
           task,
           context,
