@@ -136,6 +136,15 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       const agentsPerProject = input.agentsPerProject === "multiple" ? "multiple" : "single";
       const agentContext = input.agentContext === "shared" ? "shared" : "isolated";
       const executionMode = input.executionMode === "parallel" ? "parallel" : "sequential";
+      const priorDelegatedTasks = new Set(journal.snapshot().filter(event => {
+        if (event.type !== "mission.worker.started" || !event.payload || typeof event.payload !== "object") return false;
+        const payload = event.payload as Record<string, unknown>;
+        return payload.parentRunId === input.runId && typeof payload.delegationCallId === "string" && typeof payload.taskId === "string";
+      }).map(event => {
+        const payload = event.payload as Record<string, unknown>;
+        return `${payload.delegationCallId}:${payload.taskId}`;
+      }));
+      let delegatedWorkerCount = priorDelegatedTasks.size;
       let mutationQueue: Promise<unknown> = Promise.resolve();
       const executeWorkspaceTool = async (call: { name: string; arguments: unknown }, signal: AbortSignal): Promise<string> => {
         if (signal.aborted) throw new Error("Mission tool call was cancelled.");
@@ -226,12 +235,16 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
         journal, coordinator: runCoordinator, model: adapter,
         createId: (() => { let first = true; return () => { if (first) { first = false; return input.runId; } return randomUUID(); }; })(),
         tools: {
-          async execute(call, signal, history = []) {
+          async execute(call, signal, history = [], waitIfPaused = async () => undefined) {
             if (call.name !== "breezy_delegate_tasks") return executeWorkspaceTool(call, signal);
             if (agentsPerProject !== "multiple") throw new Error("Multi-agent execution is disabled in workspace Settings.");
             const args = call.arguments && typeof call.arguments === "object" && !Array.isArray(call.arguments)
               ? call.arguments as Record<string, unknown> : {};
             if (!Array.isArray(args.tasks)) throw new Error("Delegation requires a tasks array.");
+            if (args.tasks.length < 1 || args.tasks.length > 8 || delegatedWorkerCount + args.tasks.length > 8) {
+              throw new Error("A mission may delegate at most eight worker tasks in total.");
+            }
+            delegatedWorkerCount += args.tasks.length;
             const sharedContext = [history.slice(-8).map(message => `${message.role.toUpperCase()}: ${message.content}`).join("\n").slice(-3_000)];
             const results = await runMissionTeam({
               tasks: args.tasks as { id: string; title: string; objective: string }[],
@@ -240,7 +253,8 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
               maxParallelWorkers: 3,
               sharedContext,
               signal,
-              record: event => journal.append(event.type, { parentRunId: input.runId, ...event }),
+              waitIfPaused,
+              record: event => journal.append(event.type, { parentRunId: input.runId, delegationCallId: call.id, ...event }),
               async runWorker({ task, context, signal: workerSignal }) {
                 const workerAdapter = createTheiaMissionModelAdapter({
                   model, sessionId: input.sessionId, createCancellationSource,
@@ -249,7 +263,12 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
                 });
                 const workerLoop = new MissionAgentLoop({
                   journal, coordinator: runCoordinator, model: workerAdapter,
-                  tools: { execute: executeWorkspaceTool },
+                  tools: {
+                    execute: async (workerCall, workerSignal) => {
+                      await waitIfPaused();
+                      return executeWorkspaceTool(workerCall, workerSignal);
+                    },
+                  },
                   verifier: { verify: verifyMission },
                   maxTurns: 12, maxToolCalls: 24,
                 });
