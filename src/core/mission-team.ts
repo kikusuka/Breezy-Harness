@@ -27,7 +27,7 @@ export interface MissionTeamOptions {
     readonly taskId: string;
     readonly summary?: string;
     readonly error?: string;
-  }) => Promise<void>;
+  }) => Promise<unknown>;
 }
 
 export interface MissionTeamResult {
@@ -74,12 +74,16 @@ export async function runMissionTeam(options: MissionTeamOptions): Promise<reado
     ? Object.freeze([...(options.sharedContext ?? [])])
     : Object.freeze([] as string[]);
   const results = new Array<MissionTeamResult>(options.tasks.length);
+  const teamController = new AbortController();
+  const abortTeam = () => teamController.abort(options.signal.reason);
+  options.signal.addEventListener("abort", abortTeam, { once: true });
+  if (options.signal.aborted) abortTeam();
   let nextIndex = 0;
   let firstError: unknown;
 
   const worker = async (): Promise<void> => {
     while (true) {
-      if (options.signal.aborted) throw new Error("Mission team execution was cancelled.");
+      if (teamController.signal.aborted) throw new Error("Mission team execution was cancelled.");
       if (firstError !== undefined) return;
       const index = nextIndex++;
       if (index >= options.tasks.length) return;
@@ -89,7 +93,7 @@ export async function runMissionTeam(options: MissionTeamOptions): Promise<reado
         const summary = await options.runWorker({
           task,
           context,
-          signal: options.signal,
+          signal: teamController.signal,
         });
         if (typeof summary !== "string" || !summary.trim()) {
           throw new Error("A worker returned an empty result.");
@@ -99,17 +103,22 @@ export async function runMissionTeam(options: MissionTeamOptions): Promise<reado
       } catch (error) {
         const message = error instanceof Error ? error.message : "Worker failed.";
         firstError ??= error;
+        teamController.abort(error);
         await options.record?.({ type: "mission.worker.failed", taskId: task.id, error: message });
         throw error;
       }
     }
   };
 
-  const workerCount = Math.min(maxParallel, options.tasks.length);
-  const settled = await Promise.allSettled(Array.from({ length: workerCount }, () => worker()));
-  const rejected = settled.find(item => item.status === "rejected");
-  if (rejected?.status === "rejected") throw rejected.reason;
-  if (options.signal.aborted) throw new Error("Mission team execution was cancelled.");
-  if (firstError !== undefined) throw firstError;
-  return Object.freeze(results);
+  try {
+    const workerCount = Math.min(maxParallel, options.tasks.length);
+    const settled = await Promise.allSettled(Array.from({ length: workerCount }, () => worker()));
+    const rejected = settled.find(item => item.status === "rejected");
+    if (options.signal.aborted) throw new Error("Mission team execution was cancelled.");
+    if (firstError !== undefined) throw firstError;
+    if (rejected?.status === "rejected") throw rejected.reason;
+    return Object.freeze(results);
+  } finally {
+    options.signal.removeEventListener("abort", abortTeam);
+  }
 }
