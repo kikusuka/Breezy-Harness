@@ -146,7 +146,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       }));
       let delegatedWorkerCount = priorDelegatedTasks.size;
       let mutationQueue: Promise<unknown> = Promise.resolve();
-      const executeWorkspaceTool = async (call: { name: string; arguments: unknown }, signal: AbortSignal): Promise<string> => {
+      const executeWorkspaceTool = async (call: { name: string; arguments: unknown }, signal: AbortSignal, waitIfPaused?: () => Promise<void>): Promise<string> => {
         if (signal.aborted) throw new Error("Mission tool call was cancelled.");
         const args = call.arguments && typeof call.arguments === "object" && !Array.isArray(call.arguments)
           ? call.arguments as Record<string, unknown> : {};
@@ -156,6 +156,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
           : call.name === "breezy_run_command" ? "run" : undefined;
         if (!method) throw new Error("Unsupported mission tool.");
         const operation = async () => {
+          await waitIfPaused?.();
           if (signal.aborted) throw new Error("Mission tool call was cancelled before Runner dispatch.");
           const request = {
             version: 1 as const, id: randomUUID(), method,
@@ -265,10 +266,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
                 const workerLoop = new MissionAgentLoop({
                   journal, coordinator: runCoordinator, model: workerAdapter,
                   tools: {
-                    execute: async (workerCall, workerSignal) => {
-                      await waitIfPaused();
-                      return executeWorkspaceTool(workerCall, workerSignal);
-                    },
+                    execute: async (workerCall, workerSignal) => executeWorkspaceTool(workerCall, workerSignal, waitIfPaused),
                   },
                   verifier: { verify: verifyMission },
                   maxTurns: 12, maxToolCalls: 24,
