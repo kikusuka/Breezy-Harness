@@ -279,7 +279,7 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
                     }
                     const workerEvidence = snapshot.evidence.filter(item => item.kind === "runtime");
                     if (!summary || workerEvidence.length === 0) throw new Error(`Worker ${task.id} produced no verified summary and evidence.`);
-                    return JSON.stringify({ summary, evidence: workerEvidence });
+                    return JSON.stringify({ runId: handle.runId, summary, evidence: workerEvidence });
                   } finally {
                     workerSignal.removeEventListener("abort", cancelWorker);
                   }
@@ -289,8 +289,8 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
               },
             });
             const workers = results.map(result => {
-              const detail = JSON.parse(result.summary) as { summary: string; evidence: unknown[] };
-              return { taskId: result.taskId, summary: detail.summary, evidence: detail.evidence };
+              const detail = JSON.parse(result.summary) as { runId: string; summary: string; evidence: unknown[] };
+              return { taskId: result.taskId, workerRunId: detail.runId, summary: detail.summary, evidence: detail.evidence };
             });
             return JSON.stringify({ workers });
           },
@@ -351,6 +351,31 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
       const evidence = { id: randomUUID(), kind: "review" as const, summary: summary?.trim() || "User reviewed the verified mission result.", recordedAt: at };
       const completed = await runCoordinator.transition(runId, "completed", { at, evidence: [evidence] });
       await journal.append("mission.user-reviewed", { runId, evidence }, at);
+      const transcript = readMissionTranscript(journal.snapshot(), runId);
+      const workerRunIds = new Set<string>();
+      for (const message of transcript) {
+        if (message.role !== "tool") continue;
+        try {
+          const value = JSON.parse(message.content) as { workers?: unknown };
+          if (!Array.isArray(value.workers)) continue;
+          for (const worker of value.workers) {
+            if (worker && typeof worker === "object" && typeof (worker as { workerRunId?: unknown }).workerRunId === "string") {
+              workerRunIds.add((worker as { workerRunId: string }).workerRunId);
+            }
+          }
+        } catch { /* Non-delegation tool output is not a worker result. */ }
+      }
+      for (const workerRunId of workerRunIds) {
+        const worker = runCoordinator.get(workerRunId);
+        if (!worker || worker.status !== "verifying") continue;
+        const workerReview = {
+          id: randomUUID(), kind: "review" as const,
+          summary: "The user reviewed the parent mission result, including this worker's contribution.",
+          recordedAt: at,
+        };
+        await runCoordinator.transition(workerRunId, "completed", { at, evidence: [workerReview] });
+        await journal.append("mission.worker.user-reviewed", { parentRunId: runId, workerRunId, evidence: workerReview }, at);
+      }
       return completed;
     },
     async resumeMission(runId: string, input: string) {
