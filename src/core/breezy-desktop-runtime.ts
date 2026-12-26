@@ -250,18 +250,25 @@ export async function createBreezyDesktopRuntime(workspacePath: string, runnerEn
                     title: task.title,
                     objective,
                   });
-                  const snapshot = await handle.completion;
-                  if (snapshot.status !== "verifying") {
-                    throw new Error(`Worker ${task.id} ended in state ${snapshot.status}.`);
+                  const cancelWorker = () => { void workerLoop.cancel(handle.runId).catch(() => undefined); };
+                  workerSignal.addEventListener("abort", cancelWorker, { once: true });
+                  if (workerSignal.aborted) cancelWorker();
+                  try {
+                    const snapshot = await handle.completion;
+                    if (snapshot.status !== "verifying") {
+                      throw new Error(`Worker ${task.id} ended in state ${snapshot.status}.`);
+                    }
+                    let summary: string | undefined;
+                    for (const event of journal.snapshot()) {
+                      if (event.type !== "mission.awaiting-review") continue;
+                      const payload = event.payload && typeof event.payload === "object" ? event.payload as Record<string, unknown> : {};
+                      if (payload.runId === handle.runId && typeof payload.summary === "string") summary = payload.summary;
+                    }
+                    if (!summary) throw new Error(`Worker ${task.id} produced no verified summary.`);
+                    return summary;
+                  } finally {
+                    workerSignal.removeEventListener("abort", cancelWorker);
                   }
-                  let summary: string | undefined;
-                  for (const event of journal.snapshot()) {
-                    if (event.type !== "mission.awaiting-review") continue;
-                    const payload = event.payload && typeof event.payload === "object" ? event.payload as Record<string, unknown> : {};
-                    if (payload.runId === handle.runId && typeof payload.summary === "string") summary = payload.summary;
-                  }
-                  if (!summary) throw new Error(`Worker ${task.id} produced no verified summary.`);
-                  return summary;
                 } finally {
                   await workerLoop.close();
                 }
