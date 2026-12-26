@@ -53,7 +53,7 @@ interface ActiveMission {
   readonly history: MissionMessage[];
   completion: Promise<RunSnapshot>;
   paused: boolean;
-  resumeWaiter?: () => void;
+  readonly resumeWaiters: Set<() => void>;
   redirect?: string;
   userInput?: string;
   toolCalls: number;
@@ -134,7 +134,7 @@ export class MissionAgentLoop {
     const active: ActiveMission = {
       mission: normalized, controller: new AbortController(),
       history: [{ role: "user", content: normalized.objective }],
-      paused: false, toolCalls: 0, seenToolCallIds: new Set(), completion: Promise.resolve(this.coordinator.get(runId)!),
+      paused: false, resumeWaiters: new Set(), toolCalls: 0, seenToolCallIds: new Set(), completion: Promise.resolve(this.coordinator.get(runId)!),
     };
     this.active.set(runId, active);
     active.completion = this.execute(runId, active);
@@ -166,7 +166,7 @@ export class MissionAgentLoop {
     });
     const active: ActiveMission = {
       mission: recovered.mission, controller: new AbortController(), history,
-      paused: false, toolCalls: recovered.toolCalls,
+      paused: false, resumeWaiters: new Set(), toolCalls: recovered.toolCalls,
       seenToolCallIds: new Set(recovered.seenToolCallIds),
       completion: Promise.resolve(current),
     };
@@ -189,11 +189,10 @@ export class MissionAgentLoop {
   async resume(runId: string, input?: string): Promise<void> {
     const active = this.requireActive(runId);
     if (input !== undefined) active.userInput = text(input, this.maxMessageChars, "Mission input");
-    const wake = active.resumeWaiter;
     await this.append("mission.resumed", { runId, hasInput: input !== undefined });
     active.paused = false;
-    active.resumeWaiter = undefined;
-    wake?.();
+    for (const wake of active.resumeWaiters) wake();
+    active.resumeWaiters.clear();
   }
 
   /** Complete a verified mission only after an explicit user review action. */
@@ -224,7 +223,8 @@ export class MissionAgentLoop {
     const active = this.requireActive(runId);
     active.controller.abort(reason);
     active.paused = false;
-    active.resumeWaiter?.();
+    for (const wake of active.resumeWaiters) wake();
+      active.resumeWaiters.clear();
     return active.completion;
   }
 
@@ -232,7 +232,8 @@ export class MissionAgentLoop {
     for (const active of this.active.values()) {
       active.controller.abort("Mission loop is shutting down.");
       active.paused = false;
-      active.resumeWaiter?.();
+      for (const wake of active.resumeWaiters) wake();
+      active.resumeWaiters.clear();
     }
     await Promise.allSettled([...this.active.values()].map(item => item.completion));
     if (this.ownsCoordinator) await this.coordinator.close();
@@ -354,7 +355,7 @@ export class MissionAgentLoop {
 
   private waitForResume(active: ActiveMission): Promise<void> {
     if (!active.paused) return Promise.resolve();
-    return new Promise(resolve => { active.resumeWaiter = resolve; });
+    return new Promise(resolve => { active.resumeWaiters.add(resolve); });
   }
   private requireActive(runId: string): ActiveMission {
     const active = this.active.get(runId);
