@@ -24,6 +24,8 @@ export interface TheiaMissionModelAdapterOptions {
   readonly sessionId: string;
   readonly createCancellationSource: () => TheiaCancellationSource;
   readonly createRequestId?: () => string;
+  readonly agentId?: string;
+  readonly allowDelegation?: boolean;
 }
 
 const TOOL_NAMES = new Set([
@@ -31,6 +33,7 @@ const TOOL_NAMES = new Set([
   "breezy_read_file",
   "breezy_write_file",
   "breezy_run_command",
+  "breezy_delegate_tasks",
 ]);
 
 const SYSTEM_PROMPT = `You are the model adapter for Breezy Harness missions.
@@ -50,7 +53,7 @@ function asRecord(value: unknown, label: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-function parseTurn(value: unknown): MissionModelTurn {
+function parseTurn(value: unknown, allowDelegation: boolean): MissionModelTurn {
   const turn = asRecord(value, "Model response");
   if (turn.kind === "final") {
     if (typeof turn.summary !== "string" || !turn.summary.trim()) throw new Error("Model final response requires a summary.");
@@ -66,7 +69,8 @@ function parseTurn(value: unknown): MissionModelTurn {
       if (typeof call.id !== "string" || !call.id.trim() || call.id.length > 128) {
         throw new Error("Every tool call requires a valid ID.");
       }
-      if (typeof call.name !== "string" || !TOOL_NAMES.has(call.name)) {
+      if (typeof call.name !== "string" || !TOOL_NAMES.has(call.name)
+        || (call.name === "breezy_delegate_tasks" && !allowDelegation)) {
         throw new Error("The model requested an unsupported Breezy tool.");
       }
       const args = typeof call.arguments === "string" ? JSON.parse(call.arguments) as unknown : call.arguments;
@@ -102,6 +106,10 @@ export function createTheiaMissionModelAdapter(options: TheiaMissionModelAdapter
   }
   if (!options.sessionId.trim()) throw new Error("A Theia chat session ID is required.");
   const createRequestId = options.createRequestId ?? (() => globalThis.crypto.randomUUID());
+  const allowDelegation = options.allowDelegation === true;
+  const systemPrompt = SYSTEM_PROMPT + (allowDelegation
+    ? `\nYou are the lead agent in a team. You may delegate independent subtasks using exactly this tool call: {"kind":"tool_calls","calls":[{"id":"unique-id","name":"breezy_delegate_tasks","arguments":{"tasks":[{"id":"short-unique-id","title":"Task title","objective":"Specific bounded task"}]}}]}. Delegate only genuinely independent work, with 1-8 tasks. Do not ask workers to modify the same files. Wait for worker results, then inspect and synthesize them. You remain responsible for the final answer and must not claim worker results before they return.`
+    : "");
 
   return Object.freeze({
     async next(input: { mission: MissionDefinition; history: readonly MissionMessage[]; redirect?: string; signal: AbortSignal }): Promise<MissionModelTurn> {
@@ -111,7 +119,7 @@ export function createTheiaMissionModelAdapter(options: TheiaMissionModelAdapter
       input.signal.addEventListener("abort", abort, { once: true });
       try {
         const messages = [
-          { actor: "system" as const, type: "text" as const, text: SYSTEM_PROMPT },
+          { actor: "system" as const, type: "text" as const, text: systemPrompt },
           { actor: "user" as const, type: "text" as const, text: `Mission: ${input.mission.title}\nObjective: ${input.mission.objective}` },
           ...input.history.map(message => ({
             actor: message.role === "assistant" ? "ai" as const : "user" as const,
@@ -125,12 +133,12 @@ export function createTheiaMissionModelAdapter(options: TheiaMissionModelAdapter
         const response = await options.model.request({
           sessionId: options.sessionId,
           requestId: createRequestId(),
-          agentId: "Breezy",
+          agentId: options.agentId ?? "Breezy",
           response_format: { type: "json_object" },
           messages,
         }, source.token);
         if (input.signal.aborted) throw new Error("Mission model request was cancelled.");
-        return parseTurn(await readResponse(response));
+        return parseTurn(await readResponse(response), allowDelegation);
       } finally {
         input.signal.removeEventListener("abort", abort);
         source.dispose();
