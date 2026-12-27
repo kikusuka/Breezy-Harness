@@ -74,7 +74,8 @@
     ],
     "linux": {
       "target": [
-        "AppImage"
+        "AppImage",
+        "deb"
       ],
       "category": "Development",
       "executableName": "breezy-harness-poc"
