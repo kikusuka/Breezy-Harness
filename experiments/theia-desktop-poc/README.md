@@ -7,8 +7,8 @@ This directory is an isolated Theia Electron application. It does not replace th
 Windows and Linux packages are built and smoke-tested by GitHub Actions. You do not need Node.js, Yarn, or a local build environment to install a published build.
 
 - **Windows:** download the `.exe` NSIS installer from the GitHub Release.
-- **Linux:** download the `.AppImage` or `.deb` package from the GitHub Release.
-- **Checksums:** each platform's `SHA256SUMS.txt` accompanies its installers.
+- **Linux:** download the `.AppImage` package from the GitHub Release.
+- **Checksums:** each platform's `SHA256SUMS.txt` accompanies its installer.
 
 A push to `main` or a manual workflow run creates downloadable Actions artifacts. Pushing a version tag matching `v*` builds both platforms and publishes their tested installers as GitHub Release assets. Pull requests run the same packaging and launch smoke tests but do not publish downloads.
 
@@ -23,7 +23,7 @@ yarn install
 yarn package
 ```
 
-The bundle step builds the shared Core/Runner runtime into the extension package, stages the restricted Runner entry point, rebuilds Electron native modules, and bundles Theia. Windows produces an NSIS installer; Linux produces an AppImage and Debian package.
+The bundle step builds the shared Core/Runner runtime into the extension package, stages the restricted Runner entry point, rebuilds Electron native modules, and bundles Theia. Windows produces an NSIS installer; Linux produces an AppImage.
 
 ## Current Breezy integration
 
