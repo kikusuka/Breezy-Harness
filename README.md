@@ -1,52 +1,67 @@
 # Breezy Harness
 
-An open-source development harness by Breezy.
-
 Breezy Harness is an agent-native development workspace built around a simple principle: **the developer owns the workspace; agents become capable collaborators inside it.**
 
-## Current milestone
+The project combines a Theia desktop workspace, a durable mission runtime, a permission-enforced Runner, and configurable multi-agent execution. The desktop integration is an active prototype and should not yet be treated as a production security sandbox.
 
-The first milestone is a desktop-first workspace foundation:
+## Current capabilities
 
-- Unified IDE / Chat presentation.
-- Project explorer and editor surface.
-- Contextual agent and mission panel.
-- Integrated terminal panel.
-- Responsive layout shell.
-- Windows and Linux build checks.
+- Theia Electron desktop application with Home, Agents, Missions, Activity, and workspace Settings views.
+- Multi-root local workspaces with project-scoped mission state.
+- Model-backed missions using the exact selected, ready Theia model; no silent provider substitution.
+- Bounded mission loops with durable lifecycle events, pause/resume/cancel, restart recovery, verification, and human review.
+- Configurable mission teams: single or multiple agents, isolated or shared context, and sequential or parallel worker execution.
+- Independent bounded worker loops with lead-only delegation, bounded task/concurrency limits, cancellation and pause propagation.
+- Separate Runner process for workspace operations.
+- Permission-enforced Runner gateway. Workspace reads follow project policy; writes and process execution require explicit approval under the current policy.
+- Per-project audit/event journal and recovery handling for unresolved tool dispatches.
+- Linux and Windows CI/package workflows.
 
-The current UI is an interaction prototype. The editor is not yet connected to a filesystem, the terminal does not execute commands, and chat is not connected to an agent runtime. Those boundaries are deliberately visible rather than simulated as working features.
+## Important security and product boundaries
 
-## Run locally
+- The Runner is a restricted prototype, **not a production OS sandbox**. Do not use this build against untrusted workspaces.
+- Agents operate within the selected local project root. Remote workspace roots are not currently supported.
+- Model provider credentials remain managed by the configured Theia provider; the runtime does not silently substitute another model.
+- Tool operations remain behind Core permission checks and approval gates. Developer Mode does not bypass them.
+- Interrupted tool dispatches are treated as uncertain side effects and require reconciliation; they are not blindly replayed.
+- Multi-agent missions are optional and bounded. Worker agents do not recursively delegate.
+- Shared human collaboration rooms are under research in [Issue #40](https://github.com/kikusuka/Breezy-Harness/issues/40); they are not implemented yet.
 
-Requirements: Node.js 20 or newer.
+## Repository layout
+
+- `src/core/`: durable mission lifecycle, model adapters, mission-team scheduler, permission gateway integration, and tests.
+- `packages/journal/`: append-only event journal.
+- `experiments/runner-prototype/`: separate Runner process and transport.
+- `experiments/theia-desktop-poc/`: Theia Electron application and Breezy extension.
+- `docs/architecture/`: architecture proposals and design records.
+
+## Run the React workspace prototype
+
+The root Vite application is a separate UI prototype:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Create a production build:
+Production build and tests:
 
 ```bash
 npm run build
-npm run preview
+npm test
 ```
+
+## Theia desktop application
+
+See [experiments/theia-desktop-poc/README.md](experiments/theia-desktop-poc/README.md) for the desktop build/package workflow and current integration boundaries. The Theia desktop app has its own Yarn-based build and packaging process.
 
 ## Principles
 
 - Human control remains explicit.
 - Agent activity is observable and interruptible.
-- UI state must reflect real state; no fabricated progress or success.
-- Layout adaptation must never change permissions or execution settings.
+- UI state reflects real state; no fabricated progress or success.
+- Layout preferences never change permissions or execution settings.
 - No silent provider substitution.
 - Prefer a calm, useful default with meaningful customization.
+- Local-first operation; network collaboration is opt-in.
 - Windows and Linux are first-class targets.
-
-## Architecture direction
-
-The workspace UI is being developed separately from the future Harness Core, Agent Runtime, and controlled Runner. The UI must not become the security boundary. Filesystem access, terminal execution, approvals, budgets, and recovery will be enforced by the runtime and runner layers.
-
-## Status
-
-Early development. Architecture and runtime choices are still being validated; the current scaffold is not a commitment to a specific editor framework or agent SDK.
